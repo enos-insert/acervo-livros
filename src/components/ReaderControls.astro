@@ -1,0 +1,143 @@
+---
+import type { ChapterData, HeadingItem } from '../lib/acervo';
+
+interface Props {
+  bookSlug: string;
+  bookTitle: string;
+  chapters: ChapterData[];
+  currentCapSlug: string;
+  headings: HeadingItem[];
+  hasGlossary?: boolean;
+}
+
+const {
+  bookSlug,
+  bookTitle,
+  chapters,
+  currentCapSlug,
+  headings,
+  hasGlossary = false,
+} = Astro.props;
+---
+
+<aside class="reader-sidebar" aria-label="Controles de leitura e índice da obra">
+  <div class="reader-controls-group">
+    <p class="reader-controls-title">Aparência da leitura</p>
+    <div class="control-row" role="group" aria-label="Escolher tema de leitura">
+      <button type="button" class="control-btn" data-set-theme="light">Claro</button>
+      <button type="button" class="control-btn" data-set-theme="sepia">Sépia</button>
+      <button type="button" class="control-btn" data-set-theme="dark">Escuro</button>
+    </div>
+  </div>
+
+  <div class="reader-controls-group">
+    <p class="reader-controls-title">Tamanho da fonte</p>
+    <div class="control-row" role="group" aria-label="Ajustar tamanho da fonte">
+      <button type="button" class="control-btn" id="font-decrease" aria-label="Diminuir fonte">A-</button>
+      <button type="button" class="control-btn" id="font-reset" aria-label="Tamanho padrão">100%</button>
+      <button type="button" class="control-btn" id="font-increase" aria-label="Aumentar fonte">A+</button>
+    </div>
+  </div>
+
+  {headings.length > 0 && (
+    <div class="reader-controls-group">
+      <p class="reader-controls-title">Neste capítulo</p>
+      <nav aria-label="Seções deste capítulo">
+        <ul class="toc-list">
+          {headings.map((h) => (
+            <li class={h.depth === 3 ? 'toc-depth-3' : undefined}>
+              <a href={`#${h.id}`}>{h.text}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  )}
+
+  <div>
+    <p class="reader-controls-title">Índice — {bookTitle}</p>
+    <nav aria-label="Capítulos da obra">
+      <ul class="toc-list">
+        <li>
+          <a href={`/livros/${bookSlug}/`}>Ficha da obra e PDF</a>
+        </li>
+        {chapters.map((chapter) => (
+          <li>
+            <a
+              href={`/livros/${bookSlug}/${chapter.capSlug}/`}
+              aria-current={chapter.capSlug === currentCapSlug ? 'page' : undefined}
+            >
+              {chapter.title}
+            </a>
+          </li>
+        ))}
+        {hasGlossary && (
+          <li>
+            <a href={`/livros/${bookSlug}/#glossario`}>Glossário da obra</a>
+          </li>
+        )}
+      </ul>
+    </nav>
+  </div>
+</aside>
+
+<script is:inline>
+  (function () {
+    const themeButtons = document.querySelectorAll('[data-set-theme]');
+    const decreaseBtn = document.getElementById('font-decrease');
+    const resetBtn = document.getElementById('font-reset');
+    const increaseBtn = document.getElementById('font-increase');
+
+    const MIN_SCALE = 0.85;
+    const MAX_SCALE = 1.45;
+    const STEP = 0.1;
+
+    function syncThemeButtons() {
+      const active = document.documentElement.getAttribute('data-theme') || 'light';
+      themeButtons.forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.getAttribute('data-set-theme') === active ? 'true' : 'false');
+      });
+    }
+
+    themeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const theme = btn.getAttribute('data-set-theme');
+        if (!theme) return;
+        document.documentElement.setAttribute('data-theme', theme);
+        try {
+          localStorage.setItem('acervo-theme', theme);
+        } catch (_) {}
+        syncThemeButtons();
+        window.dispatchEvent(new CustomEvent('acervo:theme-changed', { detail: theme }));
+      });
+    });
+
+    window.addEventListener('acervo:theme-changed', syncThemeButtons);
+    syncThemeButtons();
+
+    function getCurrentScale() {
+      const raw = getComputedStyle(document.documentElement)
+        .getPropertyValue('--reader-font-scale')
+        .trim();
+      const parsed = parseFloat(raw);
+      return Number.isFinite(parsed) ? parsed : 1;
+    }
+
+    function applyScale(scale) {
+      const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(scale.toFixed(2))));
+      document.documentElement.style.setProperty('--reader-font-scale', String(clamped));
+      if (resetBtn) {
+        resetBtn.textContent = `${Math.round(clamped * 100)}%`;
+      }
+      try {
+        localStorage.setItem('acervo-font-scale', String(clamped));
+      } catch (_) {}
+    }
+
+    applyScale(getCurrentScale());
+
+    decreaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() - STEP));
+    resetBtn?.addEventListener('click', () => applyScale(1));
+    increaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() + STEP));
+  })();
+</script>

@@ -1,0 +1,25 @@
+# Dependências e artefatos de build
+node_modules/
+dist/
+.astro/
+.wrangler/
+
+# PDFs brutos, gerados e binários grandes (economiza contexto e créditos)
+*.pdf
+*.epub
+*.djvu
+public/downloads/
+raw-pdfs/
+brutos/
+scans/
+
+# Planilhas e arquivos temporários / cache
+*.xlsx
+*.xls
+*.tmp
+*.log
+tmp/
+temp/
+.cache/
+.DS_Store
+Thumbs.db

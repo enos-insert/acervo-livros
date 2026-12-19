@@ -1,0 +1,19 @@
+{
+  "slug": "exemplo-obra",
+  "titulo_pt": "Exemplo de Obra em Domínio Público: Ensaio sobre o Espírito de Síntese",
+  "titulo_original": "Essai sur l'Esprit de Synthèse",
+  "autor": "Autor Exemplo (Modelo)",
+  "ano_falecimento": 1944,
+  "ano_entrada_dp_br": 2015,
+  "status_dp": "dominio_publico",
+  "idioma_original": "Francês",
+  "fonte_original_url": "https://archive.org/details/exemplo-obra-dominio-publico",
+  "mencao_origem": "COF 04 / True OutSpeak",
+  "resumo": "Modelo completo de fichamento para obras em domínio público citadas nos cursos e palestras. Substitua os campos deste arquivo ao duplicar a pasta _modelo para acervo/<slug-da-obra>/.",
+  "traducao_ia_revisada": true,
+  "pdf": {
+    "modo": "local",
+    "url": "/downloads/exemplo-obra.pdf",
+    "tamanho_mb": 0.1
+  }
+}

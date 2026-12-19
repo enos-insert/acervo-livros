@@ -1,0 +1,198 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PdfDownloadBox from '../../components/PdfDownloadBox.astro';
+import { getAllBooks, type BookData } from '../../lib/acervo';
+import {
+  SITE_NAME,
+  STATUS_DP_META,
+  buildCanonicalUrl,
+  formatYear,
+} from '../../lib/site';
+
+export function getStaticPaths() {
+  const books = getAllBooks();
+  return books.map((book) => ({
+    params: { slug: book.meta.slug },
+    props: { book },
+  }));
+}
+
+interface Props {
+  book: BookData;
+}
+
+const { book } = Astro.props;
+const { meta, chapters, glossaryHtml, totalReadingMinutes } = book;
+const statusInfo = STATUS_DP_META[meta.status_dp] ?? STATUS_DP_META.em_verificacao;
+const canonicalPath = `/livros/${meta.slug}/`;
+const canonicalUrl = buildCanonicalUrl(canonicalPath);
+const firstChapterUrl =
+  chapters.length > 0 ? `/livros/${meta.slug}/${chapters[0].capSlug}/` : null;
+
+const pdfUrlAbsolute = meta.pdf.url.startsWith('http')
+  ? meta.pdf.url
+  : buildCanonicalUrl(meta.pdf.url);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': ['Book', 'PublicationIssue'],
+  name: meta.titulo_pt,
+  alternateName: meta.titulo_original,
+  author: {
+    '@type': 'Person',
+    name: meta.autor,
+  },
+  inLanguage: 'pt-BR',
+  url: canonicalUrl,
+  description: meta.resumo,
+  isAccessibleForFree: true,
+  ...(meta.status_dp === 'dominio_publico'
+    ? { license: 'https://creativecommons.org/publicdomain/mark/1.0/' }
+    : {}),
+  publisher: {
+    '@type': 'Organization',
+    name: SITE_NAME,
+    url: buildCanonicalUrl('/'),
+  },
+  translationOfWork: {
+    '@type': 'Book',
+    name: meta.titulo_original,
+    inLanguage: meta.idioma_original,
+    sameAs: meta.fonte_original_url,
+  },
+  encoding: {
+    '@type': 'MediaObject',
+    encodingFormat: 'application/pdf',
+    contentUrl: pdfUrlAbsolute,
+    contentSize: `${meta.pdf.tamanho_mb} MB`,
+  },
+  hasPart: chapters.map((cap) => ({
+    '@type': 'Chapter',
+    position: cap.order,
+    name: cap.title,
+    url: buildCanonicalUrl(`/livros/${meta.slug}/${cap.capSlug}/`),
+    isAccessibleForFree: true,
+  })),
+};
+---
+
+<BaseLayout
+  title={`${meta.titulo_pt} — ${meta.autor}`}
+  description={meta.resumo}
+  canonicalPath={canonicalPath}
+  ogType="book"
+  jsonLd={jsonLd}
+>
+  <div class="container-narrow">
+    <nav class="breadcrumbs" aria-label="Caminho de navegação">
+      <a href="/">Catálogo</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{meta.titulo_pt}</span>
+    </nav>
+
+    <header class="book-header">
+      <div class="book-card-badges">
+        <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.label}</span>
+        <span class="badge badge-muted">Original: {meta.idioma_original}</span>
+        <span class="badge badge-accent">{meta.mencao_origem}</span>
+      </div>
+
+      <h1>{meta.titulo_pt}</h1>
+      <p class="book-original" style="font-size: 1.05rem;">{meta.titulo_original}</p>
+      <p class="book-author" style="margin-top: 0.6rem; font-size: 1.05rem;">
+        Por {meta.autor}
+      </p>
+
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem;">
+        {firstChapterUrl && (
+          <a class="btn btn-primary" href={firstChapterUrl}>
+            Começar leitura online
+          </a>
+        )}
+        <a class="btn btn-secondary" href="#indice-capitulos">
+          Ver índice ({chapters.length} {chapters.length === 1 ? 'capítulo' : 'capítulos'})
+        </a>
+        {glossaryHtml && (
+          <a class="btn btn-secondary" href="#glossario">
+            Glossário da obra
+          </a>
+        )}
+      </div>
+    </header>
+
+    <section aria-labelledby="titulo-contexto">
+      <h2 id="titulo-contexto" style="font-family: var(--font-serif); margin-top: 0;">
+        Contexto e resumo da obra
+      </h2>
+      <p style="font-size: 1.02rem;">{meta.resumo}</p>
+
+      <dl class="meta-table">
+        <div class="meta-item">
+          <dt>Autor</dt>
+          <dd>{meta.autor}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Falecimento do autor</dt>
+          <dd>{formatYear(meta.ano_falecimento)}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Entrada em DP (Brasil)</dt>
+          <dd>{formatYear(meta.ano_entrada_dp_br)} (Lei 9.610/98)</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Idioma original</dt>
+          <dd>{meta.idioma_original}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Menção / Origem</dt>
+          <dd>{meta.mencao_origem}</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Tradução de estudo</dt>
+          <dd>
+            {meta.traducao_ia_revisada
+              ? 'Assistida por IA e revisada'
+              : 'Assistida por IA (revisão em andamento)'}
+          </dd>
+        </div>
+        <div class="meta-item">
+          <dt>Tempo estimado de leitura</dt>
+          <dd>~{totalReadingMinutes} min</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Fonte original em DP</dt>
+          <dd>
+            <a href={meta.fonte_original_url} target="_blank" rel="noopener noreferrer">
+              Consultar edição original &nearr;
+            </a>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <PdfDownloadBox meta={meta} />
+
+    <section id="indice-capitulos" style="margin-top: 2.25rem;">
+      <h2 style="font-family: var(--font-serif);">Índice de leitura</h2>
+      <ol class="chapter-list">
+        {chapters.map((chapter) => (
+          <li>
+            <a href={`/livros/${meta.slug}/${chapter.capSlug}/`}>
+              <span>{chapter.title}</span>
+              <span class="chapter-reading-time">~{chapter.readingMinutes} min</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    {glossaryHtml && (
+      <section
+        id="glossario"
+        style="margin-top: 2.75rem; padding-top: 2rem; border-top: 1px solid var(--border);"
+      >
+        <div class="prose" set:html={glossaryHtml} />
+      </section>
+    )}
+  </div>
+</BaseLayout>

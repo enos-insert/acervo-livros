@@ -1,0 +1,65 @@
+---
+import type { BookData } from '../lib/acervo';
+import { STATUS_DP_META, formatYear } from '../lib/site';
+
+interface Props {
+  book: BookData;
+}
+
+const { book } = Astro.props;
+const { meta, chapters } = book;
+const statusInfo = STATUS_DP_META[meta.status_dp] ?? STATUS_DP_META.em_verificacao;
+const firstChapterUrl =
+  chapters.length > 0 ? `/livros/${meta.slug}/${chapters[0].capSlug}/` : null;
+
+const searchBlob = [
+  meta.titulo_pt,
+  meta.titulo_original,
+  meta.autor,
+  meta.idioma_original,
+  meta.mencao_origem,
+  meta.resumo,
+]
+  .join(' ')
+  .toLowerCase();
+---
+
+<article
+  class="book-card"
+  data-book-card
+  data-idioma={meta.idioma_original.toLowerCase()}
+  data-status={meta.status_dp}
+  data-origem={meta.mencao_origem.toLowerCase()}
+  data-search={searchBlob}
+>
+  <div class="book-card-badges">
+    <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.shortLabel}</span>
+    <span class="badge badge-muted">{meta.idioma_original}</span>
+    <span class="badge badge-accent">{meta.mencao_origem}</span>
+  </div>
+
+  <div>
+    <h2>
+      <a href={`/livros/${meta.slug}/`}>{meta.titulo_pt}</a>
+    </h2>
+    <p class="book-original">{meta.titulo_original}</p>
+  </div>
+
+  <p class="book-author">
+    {meta.autor} <span style="color: var(--text-muted); font-weight: 400;">(m. {formatYear(meta.ano_falecimento)} · DP BR: {formatYear(meta.ano_entrada_dp_br)})</span>
+  </p>
+
+  <p class="book-summary">{meta.resumo}</p>
+
+  <div class="book-card-footer">
+    <span style="color: var(--text-muted);">
+      {chapters.length} {chapters.length === 1 ? 'capítulo' : 'capítulos'} · PDF {meta.pdf.tamanho_mb.toFixed(1)} MB
+    </span>
+    <div style="display: flex; gap: 0.75rem; align-items: center;">
+      <a href={`/livros/${meta.slug}/`}>Ficha da obra</a>
+      {firstChapterUrl && (
+        <a href={firstChapterUrl} style="font-weight: 600;">Ler agora &rarr;</a>
+      )}
+    </div>
+  </div>
+</article>

@@ -1,0 +1,33 @@
+name: Validar Acervo e Build Astro
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build-check:
+    name: Validar metadados e compilar site estático
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar acervo (meta.json, DP e slugs)
+        run: npm run validate
+
+      - name: Executar build estático
+        run: npm run build
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://acervo-livros.pages.dev' }}

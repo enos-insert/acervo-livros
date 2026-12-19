@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Atualize o domínio abaixo após configurar seu domínio personalizado no Cloudflare Pages
+Sitemap: https://acervo-livros.pages.dev/sitemap.xml

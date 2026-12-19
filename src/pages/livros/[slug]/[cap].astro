@@ -1,0 +1,133 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ReaderControls from '../../../components/ReaderControls.astro';
+import PdfDownloadBox from '../../../components/PdfDownloadBox.astro';
+import { getAllBooks, type BookData, type ChapterData } from '../../../lib/acervo';
+import { buildCanonicalUrl } from '../../../lib/site';
+
+export function getStaticPaths() {
+  const books = getAllBooks();
+  const paths = [];
+
+  for (const book of books) {
+    for (let i = 0; i < book.chapters.length; i += 1) {
+      const chapter = book.chapters[i];
+      paths.push({
+        params: {
+          slug: book.meta.slug,
+          cap: chapter.capSlug,
+        },
+        props: {
+          book,
+          chapter,
+          prevChapter: i > 0 ? book.chapters[i - 1] : null,
+          nextChapter: i < book.chapters.length - 1 ? book.chapters[i + 1] : null,
+        },
+      });
+    }
+  }
+
+  return paths;
+}
+
+interface Props {
+  book: BookData;
+  chapter: ChapterData;
+  prevChapter: ChapterData | null;
+  nextChapter: ChapterData | null;
+}
+
+const { book, chapter, prevChapter, nextChapter } = Astro.props;
+const { meta, chapters } = book;
+const canonicalPath = `/livros/${meta.slug}/${chapter.capSlug}/`;
+const canonicalUrl = buildCanonicalUrl(canonicalPath);
+const bookUrl = buildCanonicalUrl(`/livros/${meta.slug}/`);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Chapter',
+  name: chapter.title,
+  position: chapter.order,
+  url: canonicalUrl,
+  inLanguage: 'pt-BR',
+  isAccessibleForFree: true,
+  wordCount: chapter.wordCount,
+  isPartOf: {
+    '@type': 'Book',
+    name: meta.titulo_pt,
+    alternateName: meta.titulo_original,
+    author: {
+      '@type': 'Person',
+      name: meta.autor,
+    },
+    url: bookUrl,
+  },
+};
+---
+
+<BaseLayout
+  title={`${chapter.title} — ${meta.titulo_pt}`}
+  description={`Leitura gratuita de ${chapter.title}, da obra ${meta.titulo_pt} (${meta.autor}), em domínio público.`}
+  canonicalPath={canonicalPath}
+  ogType="article"
+  jsonLd={jsonLd}
+>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Caminho de navegação">
+      <a href="/">Catálogo</a>
+      <span aria-hidden="true">/</span>
+      <a href={`/livros/${meta.slug}/`}>{meta.titulo_pt}</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{chapter.title}</span>
+    </nav>
+
+    <div class="reader-layout">
+      <ReaderControls
+        bookSlug={meta.slug}
+        bookTitle={meta.titulo_pt}
+        chapters={chapters}
+        currentCapSlug={chapter.capSlug}
+        headings={chapter.headings}
+        hasGlossary={Boolean(book.glossaryHtml)}
+      />
+
+      <div>
+        <div
+          style="margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.75rem;"
+        >
+          <span style="font-size: 0.9rem; color: var(--text-muted);">
+            <strong>{meta.titulo_pt}</strong> · {meta.autor}
+          </span>
+          <span style="font-size: 0.85rem; color: var(--text-muted);">
+            Capítulo {chapter.order} de {chapters.length} · ~{chapter.readingMinutes} min de leitura
+          </span>
+        </div>
+
+        <!-- Conteúdo HTML estático e indexável renderizado no build -->
+        <article class="prose" set:html={chapter.html} />
+
+        <nav class="chapter-nav" aria-label="Navegação entre capítulos">
+          {prevChapter ? (
+            <a href={`/livros/${meta.slug}/${prevChapter.capSlug}/`}>
+              &larr; Anterior: {prevChapter.title}
+            </a>
+          ) : (
+            <a href={`/livros/${meta.slug}/`}>&larr; Voltar à ficha da obra</a>
+          )}
+
+          {nextChapter ? (
+            <a href={`/livros/${meta.slug}/${nextChapter.capSlug}/`}>
+              Próximo: {nextChapter.title} &rarr;
+            </a>
+          ) : (
+            <a href={`/livros/${meta.slug}/`}>Fim da obra · Ficha e PDF &rarr;</a>
+          )}
+        </nav>
+
+        <div style="margin-top: 2.25rem;">
+          <PdfDownloadBox meta={meta} />
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

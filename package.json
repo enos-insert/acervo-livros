@@ -1,0 +1,21 @@
+{
+  "name": "acervo-livros",
+  "version": "1.0.0",
+  "description": "Acervo estático de obras literárias e filosóficas em domínio público com leitura limpa em Markdown e download gratuito de PDF.",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "validate": "node scripts/validate-acervo.mjs",
+    "build:pdf": "node scripts/build-pdf.mjs",
+    "build": "node scripts/validate-acervo.mjs && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "^5.7.13",
+    "marked": "^15.0.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "pdfkit": "^0.17.1"
+  }
+}

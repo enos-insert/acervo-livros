@@ -1,0 +1,169 @@
+---
+import '../styles/global.css';
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_SHORT_NAME,
+  buildCanonicalUrl,
+} from '../lib/site';
+
+interface Props {
+  title: string;
+  description?: string;
+  canonicalPath?: string;
+  ogType?: 'website' | 'book' | 'article';
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+}
+
+const {
+  title,
+  description = SITE_DESCRIPTION,
+  canonicalPath = Astro.url.pathname,
+  ogType = 'website',
+  jsonLd,
+} = Astro.props;
+
+const canonicalUrl = buildCanonicalUrl(canonicalPath);
+const fullTitle = title === SITE_NAME ? title : `${title} | ${SITE_SHORT_NAME}`;
+const currentPath = Astro.url.pathname;
+const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${SITE_NAME} — RSS`}
+      href={buildCanonicalUrl('/rss.xml')}
+    />
+
+    <!-- Open Graph -->
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+
+    <!-- Twitter Cards -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+
+    {jsonLdItems.map((schema) => (
+      <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
+
+    <script is:inline>
+      (function () {
+        try {
+          const savedTheme = localStorage.getItem('acervo-theme');
+          if (savedTheme === 'dark' || savedTheme === 'sepia' || savedTheme === 'light') {
+            document.documentElement.setAttribute('data-theme', savedTheme);
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+          const savedScale = localStorage.getItem('acervo-font-scale');
+          if (savedScale) {
+            document.documentElement.style.setProperty('--reader-font-scale', savedScale);
+          }
+        } catch (_) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo-principal">Ir para o conteúdo principal</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/">
+          <img src="/favicon.svg" alt="" width="28" height="28" aria-hidden="true" />
+          <span>{SITE_SHORT_NAME}</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Navegação principal">
+          <a href="/" aria-current={currentPath === '/' ? 'page' : undefined}>Catálogo</a>
+          <a
+            href="/glossarios/"
+            aria-current={currentPath.startsWith('/glossarios') ? 'page' : undefined}
+          >
+            Glossários
+          </a>
+          <a
+            href="/sobre/"
+            aria-current={currentPath.startsWith('/sobre') ? 'page' : undefined}
+          >
+            Sobre e Metodologia
+          </a>
+          <a href="/rss.xml">RSS</a>
+          <button
+            type="button"
+            class="theme-toggle"
+            id="global-theme-toggle"
+            aria-label="Alternar tema claro e escuro"
+          >
+            Tema
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="conteudo-principal">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>{SITE_NAME}</strong>
+          <p style="margin: 0.35rem 0 0; max-width: 60ch;">
+            Edições gratuitas de estudo baseadas em obras em domínio público (Lei 9.610/98).
+            Acesso aberto em Markdown e PDF — nunca pague por este material.
+          </p>
+        </div>
+        <div class="footer-links">
+          <a href="/">Catálogo</a>
+          <a href="/glossarios/">Glossários</a>
+          <a href="/sobre/">Sobre e Transparência</a>
+          <a href="/sitemap.xml">Sitemap</a>
+          <a href="/rss.xml">RSS</a>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      (function () {
+        const btn = document.getElementById('global-theme-toggle');
+        if (!btn) return;
+
+        function updateLabel() {
+          const current = document.documentElement.getAttribute('data-theme') || 'light';
+          btn.textContent = current === 'dark' ? 'Tema: Escuro' : current === 'sepia' ? 'Tema: Sépia' : 'Tema: Claro';
+        }
+
+        updateLabel();
+
+        btn.addEventListener('click', function () {
+          const current = document.documentElement.getAttribute('data-theme') || 'light';
+          const next = current === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', next);
+          try {
+            localStorage.setItem('acervo-theme', next);
+          } catch (_) {}
+          updateLabel();
+          window.dispatchEvent(new CustomEvent('acervo:theme-changed', { detail: next }));
+        });
+
+        window.addEventListener('acervo:theme-changed', updateLabel);
+      })();
+    </script>
+  </body>
+</html>

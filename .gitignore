@@ -1,0 +1,26 @@
+# Dependências e build do Astro
+node_modules/
+dist/
+.astro/
+.wrangler/
+
+# Ambiente e logs
+.env
+.env.*
+!.env.example
+npm-debug.log*
+*.log
+
+# Temporários e arquivos brutos de digitalização/OCR
+tmp/
+temp/
+raw-pdfs/
+brutos/
+scans/
+.cache/
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

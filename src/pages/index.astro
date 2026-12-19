@@ -1,0 +1,207 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import BookCard from '../components/BookCard.astro';
+import { getAllBooks } from '../lib/acervo';
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  STATUS_DP_META,
+  buildCanonicalUrl,
+} from '../lib/site';
+
+const books = getAllBooks();
+
+const idiomas = Array.from(new Set(books.map((b) => b.meta.idioma_original))).sort((a, b) =>
+  a.localeCompare(b, 'pt-BR')
+);
+
+const origens = Array.from(new Set(books.map((b) => b.meta.mencao_origem))).sort((a, b) =>
+  a.localeCompare(b, 'pt-BR')
+);
+
+const statusOptions = Object.entries(STATUS_DP_META);
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    url: buildCanonicalUrl('/'),
+    inLanguage: 'pt-BR',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `Catálogo — ${SITE_NAME}`,
+    description: SITE_DESCRIPTION,
+    url: buildCanonicalUrl('/'),
+    isAccessibleForFree: true,
+    numberOfItems: books.length,
+  },
+];
+---
+
+<BaseLayout title={SITE_NAME} description={SITE_DESCRIPTION} canonicalPath="/" jsonLd={jsonLd}>
+  <div class="container">
+    <section class="hero">
+      <p class="hero-eyebrow">Biblioteca Aberta · Domínio Público</p>
+      <h1>Acervo Literário e Filosófico em Domínio Público</h1>
+      <p>
+        Edições gratuitas de estudo em Markdown e PDF de obras clássicas em domínio público, com
+        foco em títulos mencionados nos cursos e aulas de Olavo de Carvalho (baseados em
+        <code>acervo_dominio_publico_olavo.xlsx</code>).
+      </p>
+    </section>
+
+    <section class="filter-panel" aria-label="Filtros do catálogo">
+      <div class="filter-grid">
+        <div class="field">
+          <label for="filtro-busca">Buscar obra, autor ou tema</label>
+          <input
+            id="filtro-busca"
+            type="search"
+            placeholder="Ex.: título, autor, COF, filosofia..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="field">
+          <label for="filtro-idioma">Idioma original</label>
+          <select id="filtro-idioma">
+            <option value="">Todos os idiomas</option>
+            {idiomas.map((idioma) => (
+              <option value={idioma.toLowerCase()}>{idioma}</option>
+            ))}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filtro-status">Status de Domínio Público</label>
+          <select id="filtro-status">
+            <option value="">Todos os status</option>
+            {statusOptions.map(([key, info]) => (
+              <option value={key}>{info.shortLabel}</option>
+            ))}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filtro-origem">Curso / Origem da menção</label>
+          <select id="filtro-origem">
+            <option value="">Todas as origens</option>
+            {origens.map((origem) => (
+              <option value={origem.toLowerCase()}>{origem}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <div class="catalog-meta">
+      <p id="catalog-count" style="margin: 0;">
+        {books.length === 1
+          ? '1 obra publicada no catálogo'
+          : `${books.length} obras publicadas no catálogo`}
+      </p>
+      <button
+        type="button"
+        id="limpar-filtros"
+        class="btn btn-secondary"
+        style="padding: 0.35rem 0.75rem; font-size: 0.85rem; display: none;"
+      >
+        Limpar filtros
+      </button>
+    </div>
+
+    {books.length > 0 ? (
+      <>
+        <div class="book-grid" id="catalog-grid">
+          {books.map((book) => (
+            <BookCard book={book} />
+          ))}
+        </div>
+
+        <div id="no-results" class="empty-state" style="display: none; margin-top: 1.5rem;">
+          <h2>Nenhuma obra encontrada com esses filtros</h2>
+          <p>Tente limpar os filtros ou buscar por outro termo.</p>
+        </div>
+      </>
+    ) : (
+      <div class="empty-state">
+        <h2>Catálogo pronto para receber a primeira obra</h2>
+        <p style="max-width: 60ch; margin: 0.5rem auto 1rem;">
+          O modelo completo está disponível em <code>acervo/_modelo/</code>. Pastas que começam com
+          <code>_</code> são ignoradas na publicação automática. Para publicar seu primeiro livro,
+          duplique a pasta para <code>acervo/&lt;slug-da-obra&gt;/</code>, preencha o
+          <code>meta.json</code> e execute <code>npm run build:pdf</code> e <code>npm run build</code>.
+        </p>
+        <a class="btn btn-secondary" href="/sobre/">Ler metodologia e critérios jurídicos</a>
+      </div>
+    )}
+  </div>
+
+  <script is:inline>
+    (function () {
+      const searchInput = document.getElementById('filtro-busca');
+      const idiomaSelect = document.getElementById('filtro-idioma');
+      const statusSelect = document.getElementById('filtro-status');
+      const origemSelect = document.getElementById('filtro-origem');
+      const clearBtn = document.getElementById('limpar-filtros');
+      const countEl = document.getElementById('catalog-count');
+      const noResultsEl = document.getElementById('no-results');
+      const cards = Array.from(document.querySelectorAll('[data-book-card]'));
+
+      if (cards.length === 0) return;
+
+      function applyFilters() {
+        const query = (searchInput?.value || '').trim().toLowerCase();
+        const idioma = idiomaSelect?.value || '';
+        const status = statusSelect?.value || '';
+        const origem = origemSelect?.value || '';
+
+        let visible = 0;
+
+        for (const card of cards) {
+          const matchesQuery = !query || (card.dataset.search || '').includes(query);
+          const matchesIdioma = !idioma || card.dataset.idioma === idioma;
+          const matchesStatus = !status || card.dataset.status === status;
+          const matchesOrigem = !origem || card.dataset.origem === origem;
+
+          const show = matchesQuery && matchesIdioma && matchesStatus && matchesOrigem;
+          card.style.display = show ? '' : 'none';
+          if (show) visible += 1;
+        }
+
+        const hasActiveFilter = Boolean(query || idioma || status || origem);
+        if (clearBtn) {
+          clearBtn.style.display = hasActiveFilter ? 'inline-flex' : 'none';
+        }
+
+        if (countEl) {
+          countEl.textContent =
+            visible === 1
+              ? 'Exibindo 1 obra'
+              : `Exibindo ${visible} de ${cards.length} obras`;
+        }
+
+        if (noResultsEl) {
+          noResultsEl.style.display = visible === 0 ? 'block' : 'none';
+        }
+      }
+
+      searchInput?.addEventListener('input', applyFilters);
+      idiomaSelect?.addEventListener('change', applyFilters);
+      statusSelect?.addEventListener('change', applyFilters);
+      origemSelect?.addEventListener('change', applyFilters);
+
+      clearBtn?.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        if (idiomaSelect) idiomaSelect.value = '';
+        if (statusSelect) statusSelect.value = '';
+        if (origemSelect) origemSelect.value = '';
+        applyFilters();
+      });
+    })();
+  </script>
+</BaseLayout>

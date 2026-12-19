@@ -1,0 +1,95 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllGlossaryEntries } from '../../lib/acervo';
+import { SITE_NAME, buildCanonicalUrl } from '../../lib/site';
+
+const entries = getAllGlossaryEntries();
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'DefinedTermSet',
+  name: `Glossários de Estudo — ${SITE_NAME}`,
+  url: buildCanonicalUrl('/glossarios/'),
+  inLanguage: 'pt-BR',
+};
+---
+
+<BaseLayout
+  title="Glossários de Estudo"
+  description="Termos filosóficos, literários e escolhas de tradução reunidos a partir dos glossários de cada obra do acervo."
+  canonicalPath="/glossarios/"
+  jsonLd={jsonLd}
+>
+  <div class="container-narrow">
+    <section class="hero" style="margin-bottom: 1.5rem;">
+      <p class="hero-eyebrow">Vocabulário Conceitual</p>
+      <h1>Glossários de Estudo</h1>
+      <p>
+        Índice consolidado de termos técnicos e filosóficos mantidos em paralelo com o idioma
+        original nas traduções do acervo.
+      </p>
+    </section>
+
+    {entries.length > 0 ? (
+      <>
+        <div class="filter-panel" style="margin-bottom: 1.5rem;">
+          <div class="field">
+            <label for="filtro-glossario">Filtrar termo ou obra</label>
+            <input
+              id="filtro-glossario"
+              type="search"
+              placeholder="Digite um termo filosófico, palavra original ou nome do livro..."
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div id="glossary-list">
+          {entries.map((entry) => (
+            <article
+              class="glossary-card"
+              id={entry.id}
+              data-glossary-item
+              data-search={`${entry.term} ${entry.bookTitle} ${entry.bookAuthor}`.toLowerCase()}
+            >
+              <h2>{entry.term}</h2>
+              <div set:html={entry.html} />
+              <p class="glossary-source">
+                Obra:{' '}
+                <a href={`/livros/${entry.bookSlug}/#glossario`}>
+                  {entry.bookTitle}
+                </a>{' '}
+                — {entry.bookAuthor}
+              </p>
+            </article>
+          ))}
+        </div>
+      </>
+    ) : (
+      <div class="empty-state">
+        <h2>Nenhum termo publicado ainda</h2>
+        <p style="max-width: 58ch; margin: 0.5rem auto 0;">
+          Assim que obras com arquivo <code>glossario.md</code> forem adicionadas em
+          <code>acervo/&lt;slug&gt;/</code>, todos os verbetes aparecerão automaticamente
+          indexados nesta página.
+        </p>
+      </div>
+    )}
+  </div>
+
+  <script is:inline>
+    (function () {
+      const input = document.getElementById('filtro-glossario');
+      const items = Array.from(document.querySelectorAll('[data-glossary-item]'));
+      if (!input || items.length === 0) return;
+
+      input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        for (const item of items) {
+          const match = !q || (item.dataset.search || '').includes(q);
+          item.style.display = match ? '' : 'none';
+        }
+      });
+    })();
+  </script>
+</BaseLayout>

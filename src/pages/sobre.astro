@@ -1,0 +1,107 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_NAME, buildCanonicalUrl } from '../lib/site';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: `Sobre e Metodologia — ${SITE_NAME}`,
+  url: buildCanonicalUrl('/sobre/'),
+  inLanguage: 'pt-BR',
+};
+---
+
+<BaseLayout
+  title="Sobre, Metodologia e Transparência Jurídica"
+  description="Entenda nossa curadoria de obras em domínio público, a metodologia de tradução assistida por IA e o enquadramento legal segundo a Lei nº 9.610/98."
+  canonicalPath="/sobre/"
+  jsonLd={jsonLd}
+>
+  <div class="container-narrow">
+    <section class="hero">
+      <p class="hero-eyebrow">Transparência Editorial e Jurídica</p>
+      <h1>Sobre o Acervo e Metodologia</h1>
+      <p>
+        Este projeto reúne, organiza e disponibiliza gratuitamente edições de estudo de obras
+        literárias e filosóficas em domínio público, tendo como ponto de partida títulos citados
+        por Olavo de Carvalho e catalogados em <code>acervo_dominio_publico_olavo.xlsx</code>.
+      </p>
+    </section>
+
+    <div class="prose" style="max-width: none;">
+      <h2>1. Enquadramento jurídico (Lei nº 9.610/1998)</h2>
+      <p>
+        No Brasil, os direitos patrimoniais de autor são regidos pela
+        <strong>Lei nº 9.610, de 19 de fevereiro de 1998</strong>. Conforme o
+        <strong>Art. 41</strong>, esses direitos perduram por
+        <strong>70 (setenta) anos</strong> contados de 1º de janeiro do ano subsequente ao do
+        falecimento do autor.
+      </p>
+
+      <div class="callout">
+        <strong>Regra prática verificada automaticamente no build:</strong>
+        <p style="margin: 0.4rem 0 0;">
+          Uma obra de autoria individual entra em domínio público no Brasil em
+          <code>ano_entrada_dp_br = ano_falecimento + 71</code>. Por exemplo, para um autor
+          falecido em 1944, a obra ingressou em domínio público em 1º de janeiro de 2015. Nosso
+          script <code>scripts/validate-acervo.mjs</code> valida essa coerência antes de cada
+          publicação.
+        </p>
+      </div>
+
+      <p>
+        Cada ficha bibliográfica informa o ano de falecimento do autor, o ano de entrada em domínio
+        público no Brasil, o status jurídico da obra e o link direto para a edição original em
+        repositórios abertos (como Internet Archive, Gallica/BnF, Project Gutenberg ou Wikisource).
+      </p>
+
+      <h2>2. Metodologia de tradução assistida por IA e revisão</h2>
+      <p>
+        Grande parte das obras clássicas citadas em cursos de filosofia nunca recebeu tradução
+        acessível em língua portuguesa ou encontra-se esgotada há décadas. Para ampliar o acesso ao
+        estudo direto das fontes, adotamos um fluxo transparente em quatro etapas:
+      </p>
+      <ol>
+        <li>
+          <strong>Seleção da fonte original em domínio público:</strong> coleta de edição pública
+          verificável, sempre referenciada no campo <code>fonte_original_url</code>.
+        </li>
+        <li>
+          <strong>Tradução assistida por inteligência artificial:</strong> tradução inicial
+          orientada por contexto histórico e terminologia filosófica do autor.
+        </li>
+        <li>
+          <strong>Revisão humana e glossário de estudo:</strong> conferência de passagens
+          conceituais, padronização de termos-chave em <code>glossario.md</code> e registro do
+          estado de revisão no campo <code>traducao_ia_revisada</code>.
+        </li>
+        <li>
+          <strong>Publicação aberta em Markdown e PDF:</strong> disponibilização gratuita para
+          leitura online indexável e download de PDF com nota explícita de transparência.
+        </li>
+      </ol>
+
+      <p>
+        <strong>Aviso editorial importante:</strong> nenhuma obra deste acervo constitui edição
+        comercial oficial nem substitui a consulta a edições críticas impressas ou ao texto no
+        idioma original.
+      </p>
+
+      <h2>3. Compromisso permanente de gratuidade</h2>
+      <p>
+        Todo o conteúdo publicado neste site — páginas HTML, glossários e arquivos PDF — é
+        distribuído <strong>gratuitamente</strong> para fins de leitura e estudo. Todos os PDFs
+        gerados incluem capa de aviso contra cobrança indevida e rodapé com a URL canônica da ficha
+        da obra.
+      </p>
+
+      <h2>4. Correções e notificações de direitos autorais</h2>
+      <p>
+        Apesar do cuidado na verificação das datas de falecimento, traduções anteriores de
+        terceiros e coautorias, erros de catalogação podem ocorrer. Caso identifique qualquer
+        inconsistência jurídica ou erro de tradução, abra uma <em>issue</em> no repositório oficial
+        do projeto no GitHub para correção ou remoção imediata.
+      </p>
+    </div>
+  </div>
+</BaseLayout>

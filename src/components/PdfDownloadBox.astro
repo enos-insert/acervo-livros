@@ -1,0 +1,49 @@
+---
+import type { BookMeta } from '../lib/acervo';
+import { STATUS_DP_META } from '../lib/site';
+
+interface Props {
+  meta: BookMeta;
+}
+
+const { meta } = Astro.props;
+const statusInfo = STATUS_DP_META[meta.status_dp] ?? STATUS_DP_META.em_verificacao;
+const isExternal = meta.pdf.modo === 'externo';
+const formattedSize = `${meta.pdf.tamanho_mb.toFixed(1).replace('.', ',')} MB`;
+---
+
+<section class="pdf-box" aria-labelledby="titulo-download-pdf">
+  <div class="pdf-box-header">
+    <div>
+      <h2 id="titulo-download-pdf">Download gratuito em PDF</h2>
+      <p style="margin: 0; font-size: 0.92rem; color: var(--text-muted);">
+        Edição gratuita de estudo com capa de gratuidade e rodapé com URL canônica.
+      </p>
+    </div>
+    <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.label}</span>
+  </div>
+
+  <p class="pdf-box-notice">
+    <strong>Este arquivo é 100% gratuito.</strong> Se alguém cobrou por este PDF, você foi cobrado
+    indevidamente por um material aberto em domínio público. Tradução
+    {meta.traducao_ia_revisada ? ' assistida por IA e revisada' : ' assistida por IA (em revisão)'},
+    sem caráter de edição comercial oficial.
+  </p>
+
+  <div class="pdf-box-actions">
+    <a
+      class="btn btn-primary"
+      href={meta.pdf.url}
+      download={!isExternal ? `${meta.slug}.pdf` : undefined}
+      target={isExternal ? '_blank' : undefined}
+      rel={isExternal ? 'noopener noreferrer' : undefined}
+    >
+      Baixar PDF gratuito ({formattedSize})
+    </a>
+
+    <span class="pdf-meta-info">
+      Modo: {isExternal ? 'Hospedagem externa (ex.: Cloudflare R2)' : 'Hospedagem local'} ·
+      Tamanho: {formattedSize}
+    </span>
+  </div>
+</section>
