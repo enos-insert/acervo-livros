@@ -1,7 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BookCard from '../components/BookCard.astro';
+import DpCountdown from '../components/DpCountdown.astro';
 import { getAllBooks } from '../lib/acervo';
+import { getFeatured2027Works } from '../lib/dp-timeline';
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -10,6 +12,7 @@ import {
 } from '../lib/site';
 
 const books = getAllBooks();
+const featured2027 = getFeatured2027Works();
 
 const idiomas = Array.from(new Set(books.map((b) => b.meta.idioma_original))).sort((a, b) =>
   a.localeCompare(b, 'pt-BR')
@@ -45,13 +48,19 @@ const jsonLd = [
 <BaseLayout title={SITE_NAME} description={SITE_DESCRIPTION} canonicalPath="/" jsonLd={jsonLd}>
   <div class="container">
     <section class="hero">
-      <p class="hero-eyebrow">Biblioteca Aberta · Domínio Público</p>
+      <p class="hero-eyebrow">Biblioteca Editorial Aberta · Domínio Público</p>
       <h1>Acervo Literário e Filosófico em Domínio Público</h1>
       <p>
         Edições gratuitas de estudo em Markdown e PDF de obras clássicas em domínio público, com
-        foco em títulos mencionados nos cursos e aulas de Olavo de Carvalho (baseados em
-        <code>acervo_dominio_publico_olavo.xlsx</code>).
+        curadoria voltada aos títulos literários e filosóficos mencionados por Olavo de Carvalho.
       </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/grafo/">Explorar Grafo da Bibliografia</a>
+        <a class="btn btn-secondary" href="/dominio-publico/">Linha do Tempo DP (2027–2036)</a>
+        <button type="button" class="btn btn-secondary" data-open-command-palette>
+          Busca rápida (Ctrl+K)
+        </button>
+      </div>
     </section>
 
     <section class="filter-panel" aria-label="Filtros do catálogo">
@@ -130,15 +139,49 @@ const jsonLd = [
     ) : (
       <div class="empty-state">
         <h2>Catálogo pronto para receber a primeira obra</h2>
-        <p style="max-width: 60ch; margin: 0.5rem auto 1rem;">
+        <p style="max-width: 60ch; margin: 0.5rem auto 1.15rem;">
           O modelo completo está disponível em <code>acervo/_modelo/</code>. Pastas que começam com
-          <code>_</code> são ignoradas na publicação automática. Para publicar seu primeiro livro,
-          duplique a pasta para <code>acervo/&lt;slug-da-obra&gt;/</code>, preencha o
-          <code>meta.json</code> e execute <code>npm run build:pdf</code> e <code>npm run build</code>.
+          <code>_</code> são ignoradas na publicação automática. Para publicar o primeiro volume,
+          duplique o modelo para <code>acervo/&lt;slug-da-obra&gt;/</code> e execute o build.
         </p>
-        <a class="btn btn-secondary" href="/sobre/">Ler metodologia e critérios jurídicos</a>
+        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+          <a class="btn btn-secondary" href="/sobre/">Ler metodologia e critérios jurídicos</a>
+          <a class="btn btn-secondary" href="/grafo/">Ver mapa de conexões</a>
+        </div>
       </div>
     )}
+
+    <!-- Seção visual: Contagem regressiva e fila do Domínio Público (2027–2036) -->
+    <section class="dp-banner" aria-labelledby="home-dp-heading">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap;">
+        <div>
+          <p class="hero-eyebrow" style="margin-bottom: 0.35rem;">Horizonte do Domínio Público · 2027–2036</p>
+          <h2 id="home-dp-heading" style="font-family: var(--font-serif); font-size: 1.8rem; margin: 0;">
+            Contagem regressiva para 1º de janeiro de 2027
+          </h2>
+        </div>
+        <a class="btn btn-secondary" href="/dominio-publico/">Ver linha do tempo completa (2027–2036) &rarr;</a>
+      </div>
+
+      <DpCountdown idPrefix="home-cd" />
+
+      <div class="dp-featured-grid">
+        {featured2027.map((work) => (
+          <article class="dp-featured-card">
+            <div class="book-card-badges">
+              <span class="badge badge-accent">Entra em DP em 2027</span>
+              <span class="badge badge-muted">{work.idioma}</span>
+            </div>
+            <h3>{work.tituloPt}</h3>
+            <p class="book-original" style="margin-top: 0;">{work.tituloOriginal}</p>
+            <p class="book-author" style="margin-top: 0.3rem;">{work.autor}</p>
+            <p style="margin: 0.45rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+              {work.nota}
+            </p>
+          </article>
+        ))}
+      </div>
+    </section>
   </div>
 
   <script is:inline>

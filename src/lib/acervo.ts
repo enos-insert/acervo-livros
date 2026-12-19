@@ -41,10 +41,15 @@ export interface ChapterData {
   headings: HeadingItem[];
   wordCount: number;
   readingMinutes: number;
+  glossaryMatchesCount: number;
 }
 
 export interface GlossaryEntry {
   term: string;
+  termPt: string;
+  termOriginal: string | null;
+  idiomaOriginal: string;
+  definitionText: string;
   id: string;
   html: string;
   bookSlug: string;
@@ -65,17 +70,31 @@ export interface BookData {
 const ACERVO_DIR = path.join(process.cwd(), 'acervo');
 
 function slugifyHeading(input: string): string {
-  return input
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/<[^>]+>/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'secao';
+  return (
+    input
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/<[^>]+>/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'secao'
+  );
 }
 
 function stripTags(html: string): string {
-  return html.replace(/<[^>]+>/g, '').trim();
+  return html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function escapeAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function fileNameToChapterSlug(fileName: string): string {
@@ -137,14 +156,10 @@ function renderMarkdownWithHeadings(markdown: string): {
   return { html, headings, firstH1 };
 }
 
-function parseGlossaryEntries(
-  markdown: string,
-  meta: BookMeta
-): GlossaryEntry[] {
+function parseGlossaryEntries(markdown: string, meta: BookMeta): GlossaryEntry[] {
   const entries: GlossaryEntry[] = [];
   const sections = markdown.replace(/\r\n/g, '\n').split(/^##\s+/m);
 
-  // sections[0] é a introdução (# Título + texto introdutório)
   for (let i = 1; i < sections.length; i += 1) {
     const block = sections[i].trim();
     if (!block) continue;
@@ -155,9 +170,19 @@ function parseGlossaryEntries(
     const markedInline = new Marked({ gfm: true });
     const termPlain = stripTags(markedInline.parseInline(rawTerm) as string);
     const bodyHtml = bodyMd ? (markedInline.parse(bodyMd) as string) : '';
+    const definitionText = stripTags(bodyHtml);
+
+    // Extrai termo em PT e termo original entre parênteses, ex.: "Espírito de síntese (Esprit de synthèse)"
+    const parenMatch = termPlain.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    const termPt = parenMatch ? parenMatch[1].trim() : termPlain;
+    const termOriginal = parenMatch ? parenMatch[2].trim() : null;
 
     entries.push({
       term: termPlain,
+      termPt,
+      termOriginal,
+      idiomaOriginal: meta.idioma_original,
+      definitionText,
       id: slugifyHeading(`${meta.slug}-${termPlain}`),
       html: bodyHtml,
       bookSlug: meta.slug,
@@ -167,6 +192,117 @@ function parseGlossaryEntries(
   }
 
   return entries;
+}
+
+const SKIP_GLOSSARY_TAGS = new Set([
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'a',
+  'button',
+  'code',
+  'pre',
+  'script',
+  'style',
+]);
+
+/**
+ * Cruza o HTML renderizado de um capítulo com os verbetes do glossario.md da obra,
+ * envolvendo ocorrências em botões acessíveis com os metadados do termo original e definição.
+ */
+function annotateHtmlWithGlossary(
+  html: string,
+  entries: GlossaryEntry[],
+  bookSlug: string
+): { html: string; count: number } {
+  if (entries.length === 0) {
+    return { html, count: 0 };
+  }
+
+  const lookup = new Map<string, GlossaryEntry>();
+  const terms: string[] = [];
+
+  for (const entry of entries) {
+    if (entry.termPt.length >= 3) {
+      const key = entry.termPt.toLowerCase();
+      if (!lookup.has(key)) {
+        lookup.set(key, entry);
+        terms.push(entry.termPt);
+      }
+    }
+    if (entry.termOriginal && entry.termOriginal.length >= 4) {
+      const keyOrig = entry.termOriginal.toLowerCase();
+      if (!lookup.has(keyOrig)) {
+        lookup.set(keyOrig, entry);
+        terms.push(entry.termOriginal);
+      }
+    }
+  }
+
+  if (terms.length === 0) {
+    return { html, count: 0 };
+  }
+
+  terms.sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}_])(${terms.map(escapeRegex).join('|')})(?![\\p{L}\\p{N}_])`,
+    'gui'
+  );
+
+  const tokens = html.split(/(<[^>]+>)/g);
+  const tagStack: string[] = [];
+  let matchesCount = 0;
+
+  const output = tokens.map((token) => {
+    if (!token) return token;
+
+    if (token.startsWith('<')) {
+      const closeMatch = token.match(/^<\/([a-z0-9]+)/i);
+      if (closeMatch) {
+        const tag = closeMatch[1].toLowerCase();
+        const idx = tagStack.lastIndexOf(tag);
+        if (idx !== -1) tagStack.splice(idx, 1);
+      } else if (!token.endsWith('/>') && !token.startsWith('<!')) {
+        const openMatch = token.match(/^<([a-z0-9]+)/i);
+        if (openMatch) {
+          const tag = openMatch[1].toLowerCase();
+          if (SKIP_GLOSSARY_TAGS.has(tag)) {
+            tagStack.push(tag);
+          }
+        }
+      }
+      return token;
+    }
+
+    if (tagStack.length > 0) {
+      return token;
+    }
+
+    return token.replace(pattern, (matched) => {
+      const entry = lookup.get(matched.toLowerCase());
+      if (!entry) return matched;
+      matchesCount += 1;
+
+      const attrs = [
+        'type="button"',
+        'class="glossary-term"',
+        `data-glossary-term="${escapeAttr(entry.termPt)}"`,
+        `data-glossary-original="${escapeAttr(entry.termOriginal || '')}"`,
+        `data-glossary-lang="${escapeAttr(entry.idiomaOriginal)}"`,
+        `data-glossary-def="${escapeAttr(entry.definitionText)}"`,
+        `data-glossary-href="/livros/${escapeAttr(bookSlug)}/#glossario"`,
+        'aria-haspopup="dialog"',
+        'aria-expanded="false"',
+      ].join(' ');
+
+      return `<button ${attrs}>${matched}</button>`;
+    });
+  });
+
+  return { html: output.join(''), count: matchesCount };
 }
 
 function loadBookFromFolder(folderName: string): BookData | null {
@@ -181,40 +317,7 @@ function loadBookFromFolder(folderName: string): BookData | null {
   const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as BookMeta;
   let newestMtime = fs.statSync(metaPath).mtimeMs;
 
-  const chapterFiles = fs
-    .readdirSync(capitulosDir)
-    .filter((file) => file.toLowerCase().endsWith('.md'))
-    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
-
-  const chapters: ChapterData[] = chapterFiles.map((fileName, index) => {
-    const filePath = path.join(capitulosDir, fileName);
-    const stat = fs.statSync(filePath);
-    if (stat.mtimeMs > newestMtime) newestMtime = stat.mtimeMs;
-
-    const markdown = fs.readFileSync(filePath, 'utf-8');
-    const { html, headings, firstH1 } = renderMarkdownWithHeadings(markdown);
-    const words = markdown
-      .replace(/[#>*_`[\]()-]/g, ' ')
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean).length;
-
-    const capSlug = fileNameToChapterSlug(fileName);
-    const fallbackTitle = `Capítulo ${index + 1}`;
-
-    return {
-      fileName,
-      capSlug,
-      order: index + 1,
-      title: firstH1 || fallbackTitle,
-      markdown,
-      html,
-      headings,
-      wordCount: words,
-      readingMinutes: Math.max(1, Math.ceil(words / 210)),
-    };
-  });
-
+  // Carrega glossário primeiro para cruzar termos inline nos capítulos
   const glossarioPath = path.join(bookDir, 'glossario.md');
   let glossaryHtml: string | null = null;
   let glossaryEntries: GlossaryEntry[] = [];
@@ -230,10 +333,44 @@ function loadBookFromFolder(folderName: string): BookData | null {
     }
   }
 
-  const totalReadingMinutes = chapters.reduce(
-    (sum, cap) => sum + cap.readingMinutes,
-    0
-  );
+  const chapterFiles = fs
+    .readdirSync(capitulosDir)
+    .filter((file) => file.toLowerCase().endsWith('.md'))
+    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+
+  const chapters: ChapterData[] = chapterFiles.map((fileName, index) => {
+    const filePath = path.join(capitulosDir, fileName);
+    const stat = fs.statSync(filePath);
+    if (stat.mtimeMs > newestMtime) newestMtime = stat.mtimeMs;
+
+    const markdown = fs.readFileSync(filePath, 'utf-8');
+    const { html: baseHtml, headings, firstH1 } = renderMarkdownWithHeadings(markdown);
+    const annotated = annotateHtmlWithGlossary(baseHtml, glossaryEntries, meta.slug);
+
+    const words = markdown
+      .replace(/[#>*_`[\]()-]/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+
+    const capSlug = fileNameToChapterSlug(fileName);
+    const fallbackTitle = `Capítulo ${index + 1}`;
+
+    return {
+      fileName,
+      capSlug,
+      order: index + 1,
+      title: firstH1 || fallbackTitle,
+      markdown,
+      html: annotated.html,
+      headings,
+      wordCount: words,
+      readingMinutes: Math.max(1, Math.ceil(words / 210)),
+      glossaryMatchesCount: annotated.count,
+    };
+  });
+
+  const totalReadingMinutes = chapters.reduce((sum, cap) => sum + cap.readingMinutes, 0);
 
   return {
     folderName,

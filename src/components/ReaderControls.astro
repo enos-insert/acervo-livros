@@ -8,6 +8,7 @@ interface Props {
   currentCapSlug: string;
   headings: HeadingItem[];
   hasGlossary?: boolean;
+  glossaryMatchesCount?: number;
 }
 
 const {
@@ -17,36 +18,25 @@ const {
   currentCapSlug,
   headings,
   hasGlossary = false,
+  glossaryMatchesCount = 0,
 } = Astro.props;
 ---
 
-<aside class="reader-sidebar" aria-label="Controles de leitura e índice da obra">
-  <div class="reader-controls-group">
-    <p class="reader-controls-title">Aparência da leitura</p>
-    <div class="control-row" role="group" aria-label="Escolher tema de leitura">
-      <button type="button" class="control-btn" data-set-theme="light">Claro</button>
-      <button type="button" class="control-btn" data-set-theme="sepia">Sépia</button>
-      <button type="button" class="control-btn" data-set-theme="dark">Escuro</button>
-    </div>
-  </div>
+<!-- Barra de progresso de leitura no topo -->
+<div class="reading-progress" aria-hidden="true">
+  <div class="reading-progress-fill" id="reading-progress-fill"></div>
+</div>
 
-  <div class="reader-controls-group">
-    <p class="reader-controls-title">Tamanho da fonte</p>
-    <div class="control-row" role="group" aria-label="Ajustar tamanho da fonte">
-      <button type="button" class="control-btn" id="font-decrease" aria-label="Diminuir fonte">A-</button>
-      <button type="button" class="control-btn" id="font-reset" aria-label="Tamanho padrão">100%</button>
-      <button type="button" class="control-btn" id="font-increase" aria-label="Aumentar fonte">A+</button>
-    </div>
-  </div>
-
+<!-- Índice lateral (Table of Contents) com scrollspy -->
+<aside class="reader-sidebar" aria-label="Índice da obra e seções do capítulo">
   {headings.length > 0 && (
     <div class="reader-controls-group">
       <p class="reader-controls-title">Neste capítulo</p>
       <nav aria-label="Seções deste capítulo">
-        <ul class="toc-list">
+        <ul class="toc-list" id="chapter-toc-list">
           {headings.map((h) => (
             <li class={h.depth === 3 ? 'toc-depth-3' : undefined}>
-              <a href={`#${h.id}`}>{h.text}</a>
+              <a href={`#${h.id}`} data-toc-link={h.id}>{h.text}</a>
             </li>
           ))}
         </ul>
@@ -54,7 +44,7 @@ const {
     </div>
   )}
 
-  <div>
+  <div class="reader-controls-group" style={glossaryMatchesCount > 0 ? undefined : 'border-bottom: 0; margin-bottom: 0; padding-bottom: 0;'}>
     <p class="reader-controls-title">Índice — {bookTitle}</p>
     <nav aria-label="Capítulos da obra">
       <ul class="toc-list">
@@ -79,18 +69,188 @@ const {
       </ul>
     </nav>
   </div>
+
+  {glossaryMatchesCount > 0 && (
+    <p style="margin: 0; font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
+      <strong style="color: var(--accent);">Glossário inline ativo:</strong> passe o mouse ou toque
+      nos termos sublinhados em pontilhado ({glossaryMatchesCount} no texto) para ver a definição e
+      o termo original.
+    </p>
+  )}
 </aside>
+
+<!-- Menu flutuante de configurações de leitura -->
+<div class="reader-fab-wrap">
+  <div
+    class="reader-floating-panel"
+    id="reader-settings-panel"
+    role="region"
+    aria-label="Configurações de leitura"
+    hidden
+  >
+    <div class="reader-controls-group">
+      <p class="reader-controls-title">Papel e tema</p>
+      <div class="control-row" role="group" aria-label="Escolher tema de leitura">
+        <button type="button" class="control-btn" data-set-theme="light">Claro</button>
+        <button type="button" class="control-btn" data-set-theme="sepia">Sépia</button>
+        <button type="button" class="control-btn" data-set-theme="dark">Escuro</button>
+      </div>
+    </div>
+
+    <div class="reader-controls-group">
+      <p class="reader-controls-title">Tamanho da fonte</p>
+      <div class="control-row" role="group" aria-label="Ajustar tamanho da fonte">
+        <button type="button" class="control-btn" id="font-decrease" aria-label="Diminuir fonte">A-</button>
+        <button type="button" class="control-btn" id="font-reset" aria-label="Tamanho padrão">100%</button>
+        <button type="button" class="control-btn" id="font-increase" aria-label="Aumentar fonte">A+</button>
+      </div>
+    </div>
+
+    <div class="reader-controls-group">
+      <p class="reader-controls-title">Espaçamento entre linhas</p>
+      <div class="control-row" role="group" aria-label="Ajustar espaçamento entre linhas">
+        <button type="button" class="control-btn" data-set-leading="1.55">Compacto</button>
+        <button type="button" class="control-btn" data-set-leading="1.82">Clássico</button>
+        <button type="button" class="control-btn" data-set-leading="2.1">Amplo</button>
+      </div>
+    </div>
+
+    <div class="reader-controls-group">
+      <p class="reader-controls-title">Largura da coluna</p>
+      <div class="control-row" role="group" aria-label="Ajustar largura da coluna">
+        <button type="button" class="control-btn" data-set-width="56ch">Estreita</button>
+        <button type="button" class="control-btn" data-set-width="68ch">Padrão</button>
+        <button type="button" class="control-btn" data-set-width="80ch">Larga</button>
+      </div>
+    </div>
+  </div>
+
+  <button
+    type="button"
+    class="reader-fab-btn"
+    id="reader-settings-toggle"
+    aria-expanded="false"
+    aria-controls="reader-settings-panel"
+  >
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+    </svg>
+    <span>Leitura</span>
+  </button>
+</div>
+
+<!-- Popover acessível de glossário inline -->
+<div
+  class="glossary-popover"
+  id="glossary-popover"
+  role="dialog"
+  aria-live="polite"
+  aria-label="Definição do glossário"
+  hidden
+>
+  <div class="glossary-popover-head">
+    <span class="glossary-popover-term" id="gp-term"></span>
+    <span class="badge badge-muted" id="gp-lang"></span>
+  </div>
+  <div class="glossary-popover-orig" id="gp-orig"></div>
+  <p class="glossary-popover-def" id="gp-def"></p>
+  <div class="glossary-popover-foot">
+    <a href="#" id="gp-link">Ver glossário completo &rarr;</a>
+    <button type="button" class="control-btn" id="gp-close" style="padding: 0.18rem 0.45rem; font-size: 0.72rem;">
+      Fechar
+    </button>
+  </div>
+</div>
 
 <script is:inline>
   (function () {
+    function initReaderControls() {
+    // 1. Barra de progresso de leitura
+    const progressFill = document.getElementById('reading-progress-fill');
+    const article = document.getElementById('capitulo-artigo');
+
+    function updateProgress() {
+      if (!progressFill || !article) return;
+      const rect = article.getBoundingClientRect();
+      const totalScrollable = Math.max(1, article.offsetHeight - window.innerHeight * 0.65);
+      const scrolled = Math.min(totalScrollable, Math.max(0, -rect.top + 80));
+      const pct = Math.min(100, Math.max(0, (scrolled / totalScrollable) * 100));
+      progressFill.style.width = `${pct.toFixed(1)}%`;
+    }
+
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress, { passive: true });
+    updateProgress();
+
+    // 2. Scrollspy no índice lateral (TOC)
+    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+    if (tocLinks.length > 0 && article) {
+      const headingEls = tocLinks
+        .map((link) => document.getElementById(link.getAttribute('data-toc-link') || ''))
+        .filter(Boolean);
+
+      function setActiveToc(activeId) {
+        tocLinks.forEach((link) => {
+          const isMatch = link.getAttribute('data-toc-link') === activeId;
+          link.classList.toggle('is-active', isMatch);
+          if (isMatch) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        });
+      }
+
+      function updateActiveHeadingOnScroll() {
+        const threshold = 130;
+        let currentId = headingEls[0]?.id || '';
+        for (const el of headingEls) {
+          if (el.getBoundingClientRect().top <= threshold) {
+            currentId = el.id;
+          } else {
+            break;
+          }
+        }
+        if (currentId) setActiveToc(currentId);
+      }
+
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(
+          () => updateActiveHeadingOnScroll(),
+          { rootMargin: '-96px 0px -65% 0px', threshold: [0, 1] }
+        );
+        headingEls.forEach((el) => observer.observe(el));
+      }
+
+      window.addEventListener('scroll', updateActiveHeadingOnScroll, { passive: true });
+      updateActiveHeadingOnScroll();
+    }
+
+    // 3. Menu flutuante de configurações (fonte, espaçamento, largura, tema)
+    const settingsToggle = document.getElementById('reader-settings-toggle');
+    const settingsPanel = document.getElementById('reader-settings-panel');
+
+    function setPanelOpen(open) {
+      if (!settingsPanel || !settingsToggle) return;
+      settingsPanel.hidden = !open;
+      settingsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    settingsToggle?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPanelOpen(Boolean(settingsPanel?.hidden));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!settingsPanel || settingsPanel.hidden) return;
+      if (!settingsPanel.contains(e.target) && e.target !== settingsToggle) {
+        setPanelOpen(false);
+      }
+    });
+
     const themeButtons = document.querySelectorAll('[data-set-theme]');
+    const leadingButtons = document.querySelectorAll('[data-set-leading]');
+    const widthButtons = document.querySelectorAll('[data-set-width]');
     const decreaseBtn = document.getElementById('font-decrease');
     const resetBtn = document.getElementById('font-reset');
     const increaseBtn = document.getElementById('font-increase');
-
-    const MIN_SCALE = 0.85;
-    const MAX_SCALE = 1.45;
-    const STEP = 0.1;
 
     function syncThemeButtons() {
       const active = document.documentElement.getAttribute('data-theme') || 'light';
@@ -111,7 +271,6 @@ const {
         window.dispatchEvent(new CustomEvent('acervo:theme-changed', { detail: theme }));
       });
     });
-
     window.addEventListener('acervo:theme-changed', syncThemeButtons);
     syncThemeButtons();
 
@@ -124,20 +283,171 @@ const {
     }
 
     function applyScale(scale) {
-      const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(scale.toFixed(2))));
+      const clamped = Math.min(1.45, Math.max(0.85, Number(scale.toFixed(2))));
       document.documentElement.style.setProperty('--reader-font-scale', String(clamped));
-      if (resetBtn) {
-        resetBtn.textContent = `${Math.round(clamped * 100)}%`;
-      }
+      if (resetBtn) resetBtn.textContent = `${Math.round(clamped * 100)}%`;
       try {
         localStorage.setItem('acervo-font-scale', String(clamped));
       } catch (_) {}
     }
 
     applyScale(getCurrentScale());
-
-    decreaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() - STEP));
+    decreaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() - 0.1));
     resetBtn?.addEventListener('click', () => applyScale(1));
-    increaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() + STEP));
+    increaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() + 0.1));
+
+    function applyLeading(val) {
+      document.documentElement.style.setProperty('--reader-line-height', val);
+      leadingButtons.forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.getAttribute('data-set-leading') === val ? 'true' : 'false');
+      });
+      try {
+        localStorage.setItem('acervo-line-height', val);
+      } catch (_) {}
+    }
+
+    const currentLeading =
+      getComputedStyle(document.documentElement).getPropertyValue('--reader-line-height').trim() ||
+      '1.82';
+    applyLeading(currentLeading);
+    leadingButtons.forEach((btn) =>
+      btn.addEventListener('click', () => applyLeading(btn.getAttribute('data-set-leading') || '1.82'))
+    );
+
+    function applyWidth(val) {
+      document.documentElement.style.setProperty('--reader-max-width', val);
+      widthButtons.forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.getAttribute('data-set-width') === val ? 'true' : 'false');
+      });
+      try {
+        localStorage.setItem('acervo-max-width', val);
+      } catch (_) {}
+    }
+
+    const currentWidth =
+      getComputedStyle(document.documentElement).getPropertyValue('--reader-max-width').trim() ||
+      '68ch';
+    applyWidth(currentWidth);
+    widthButtons.forEach((btn) =>
+      btn.addEventListener('click', () => applyWidth(btn.getAttribute('data-set-width') || '68ch'))
+    );
+
+    // 4. Glossário interativo inline (hover, teclado e toque)
+    const popover = document.getElementById('glossary-popover');
+    const gpTerm = document.getElementById('gp-term');
+    const gpLang = document.getElementById('gp-lang');
+    const gpOrig = document.getElementById('gp-orig');
+    const gpDef = document.getElementById('gp-def');
+    const gpLink = document.getElementById('gp-link');
+    const gpClose = document.getElementById('gp-close');
+    const triggers = Array.from(document.querySelectorAll('.glossary-term'));
+
+    if (popover && triggers.length > 0) {
+      let activeTrigger = null;
+      let hideTimer = null;
+
+      function positionPopover(trigger) {
+        const rect = trigger.getBoundingClientRect();
+        popover.hidden = false;
+        const popRect = popover.getBoundingClientRect();
+        const margin = 12;
+
+        let top = rect.bottom + 10;
+        if (top + popRect.height > window.innerHeight - margin) {
+          top = Math.max(margin, rect.top - popRect.height - 10);
+        }
+
+        let left = rect.left + rect.width / 2 - popRect.width / 2;
+        left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, left));
+
+        popover.style.top = `${Math.round(top)}px`;
+        popover.style.left = `${Math.round(left)}px`;
+      }
+
+      function showGlossary(trigger) {
+        clearTimeout(hideTimer);
+        if (activeTrigger && activeTrigger !== trigger) {
+          activeTrigger.setAttribute('aria-expanded', 'false');
+        }
+        activeTrigger = trigger;
+        trigger.setAttribute('aria-expanded', 'true');
+
+        if (gpTerm) gpTerm.textContent = trigger.getAttribute('data-glossary-term') || '';
+        const lang = trigger.getAttribute('data-glossary-lang') || '';
+        const orig = trigger.getAttribute('data-glossary-original') || '';
+
+        if (gpLang) {
+          gpLang.textContent = lang;
+          gpLang.style.display = lang ? '' : 'none';
+        }
+        if (gpOrig) {
+          gpOrig.textContent = orig ? `Original: ${orig}` : '';
+          gpOrig.style.display = orig ? '' : 'none';
+        }
+        if (gpDef) gpDef.textContent = trigger.getAttribute('data-glossary-def') || '';
+        if (gpLink) gpLink.setAttribute('href', trigger.getAttribute('data-glossary-href') || '#glossario');
+
+        positionPopover(trigger);
+      }
+
+      function hideGlossary(immediate = false) {
+        clearTimeout(hideTimer);
+        const doHide = () => {
+          popover.hidden = true;
+          if (activeTrigger) {
+            activeTrigger.setAttribute('aria-expanded', 'false');
+            activeTrigger = null;
+          }
+        };
+        if (immediate) doHide();
+        else hideTimer = setTimeout(doHide, 180);
+      }
+
+      triggers.forEach((trigger) => {
+        trigger.addEventListener('mouseenter', () => showGlossary(trigger));
+        trigger.addEventListener('focus', () => showGlossary(trigger));
+        trigger.addEventListener('mouseleave', () => hideGlossary(false));
+        trigger.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (activeTrigger === trigger && !popover.hidden) {
+            hideGlossary(true);
+          } else {
+            showGlossary(trigger);
+          }
+        });
+      });
+
+      popover.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+      popover.addEventListener('mouseleave', () => hideGlossary(false));
+      gpClose?.addEventListener('click', () => hideGlossary(true));
+
+      document.addEventListener('click', (e) => {
+        if (popover.hidden) return;
+        if (!popover.contains(e.target) && !e.target.closest?.('.glossary-term')) {
+          hideGlossary(true);
+        }
+      });
+
+      window.addEventListener('scroll', () => {
+        if (!popover.hidden && activeTrigger) positionPopover(activeTrigger);
+      }, { passive: true });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        setPanelOpen(false);
+        if (popover && !popover.hidden) {
+          popover.hidden = true;
+        }
+      }
+    });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initReaderControls);
+    } else {
+      initReaderControls();
+    }
   })();
 </script>

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import BookCover from '../../components/BookCover.astro';
 import PdfDownloadBox from '../../components/PdfDownloadBox.astro';
 import { getAllBooks, type BookData } from '../../lib/acervo';
 import {
@@ -91,37 +92,43 @@ const jsonLd = {
     </nav>
 
     <header class="book-header">
-      <div class="book-card-badges">
-        <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.label}</span>
-        <span class="badge badge-muted">Original: {meta.idioma_original}</span>
-        <span class="badge badge-accent">{meta.mencao_origem}</span>
-      </div>
+      <div class="book-header-grid">
+        <BookCover meta={meta} size="lg" />
 
-      <h1>{meta.titulo_pt}</h1>
-      <p class="book-original" style="font-size: 1.05rem;">{meta.titulo_original}</p>
-      <p class="book-author" style="margin-top: 0.6rem; font-size: 1.05rem;">
-        Por {meta.autor}
-      </p>
+        <div>
+          <div class="book-card-badges">
+            <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.label}</span>
+            <span class="badge badge-muted">Original: {meta.idioma_original}</span>
+            <span class="badge badge-accent">{meta.mencao_origem}</span>
+          </div>
 
-      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem;">
-        {firstChapterUrl && (
-          <a class="btn btn-primary" href={firstChapterUrl}>
-            Começar leitura online
-          </a>
-        )}
-        <a class="btn btn-secondary" href="#indice-capitulos">
-          Ver índice ({chapters.length} {chapters.length === 1 ? 'capítulo' : 'capítulos'})
-        </a>
-        {glossaryHtml && (
-          <a class="btn btn-secondary" href="#glossario">
-            Glossário da obra
-          </a>
-        )}
+          <h1>{meta.titulo_pt}</h1>
+          <p class="book-original" style="font-size: 1.15rem;">{meta.titulo_original}</p>
+          <p class="book-author" style="margin-top: 0.55rem; font-size: 1.18rem;">
+            Por {meta.autor}
+          </p>
+
+          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.35rem;">
+            {firstChapterUrl && (
+              <a class="btn btn-primary" href={firstChapterUrl}>
+                Começar leitura online
+              </a>
+            )}
+            <a class="btn btn-secondary" href="#indice-capitulos">
+              Ver índice ({chapters.length} {chapters.length === 1 ? 'capítulo' : 'capítulos'})
+            </a>
+            {glossaryHtml && (
+              <a class="btn btn-secondary" href="#glossario">
+                Glossário da obra
+              </a>
+            )}
+          </div>
+        </div>
       </div>
     </header>
 
     <section aria-labelledby="titulo-contexto">
-      <h2 id="titulo-contexto" style="font-family: var(--font-serif); margin-top: 0;">
+      <h2 id="titulo-contexto" style="font-family: var(--font-serif); font-size: 1.55rem; margin-top: 0;">
         Contexto e resumo da obra
       </h2>
       <p style="font-size: 1.02rem;">{meta.resumo}</p>
@@ -173,7 +180,7 @@ const jsonLd = {
     <PdfDownloadBox meta={meta} />
 
     <section id="indice-capitulos" style="margin-top: 2.25rem;">
-      <h2 style="font-family: var(--font-serif);">Índice de leitura</h2>
+      <h2 style="font-family: var(--font-serif); font-size: 1.55rem;">Índice de leitura</h2>
       <ol class="chapter-list">
         {chapters.map((chapter) => (
           <li>
@@ -191,7 +198,7 @@ const jsonLd = {
         id="glossario"
         style="margin-top: 2.75rem; padding-top: 2rem; border-top: 1px solid var(--border);"
       >
-        <div class="prose" set:html={glossaryHtml} />
+        <div class="prose" style="max-width: none;" set:html={glossaryHtml} />
       </section>
     )}
   </div>

@@ -1,0 +1,535 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { buildBibliographyGraph } from '../../lib/bibliography-graph';
+import { SITE_NAME, buildCanonicalUrl } from '../../lib/site';
+
+const graphData = buildBibliographyGraph();
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: `Grafo da Bibliografia — ${SITE_NAME}`,
+  description:
+    'Mapa interativo conectando autores, idiomas originais, séculos e menções no COF, True OutSpeak e O Jardim das Aflições.',
+  url: buildCanonicalUrl('/grafo/'),
+  inLanguage: 'pt-BR',
+};
+---
+
+<BaseLayout
+  title="Grafo da Bibliografia"
+  description="Explore visualmente as conexões entre autores clássicos, idiomas, séculos e menções (COF, True OutSpeak e O Jardim das Aflições)."
+  canonicalPath="/grafo/"
+  jsonLd={jsonLd}
+>
+  <div class="container">
+    <section class="hero">
+      <p class="hero-eyebrow">Cartografia Intelectual</p>
+      <h1>Mapa de Conexões da Bibliografia</h1>
+      <p>
+        Explore a constelação de autores, idiomas originais, séculos e menções (COF, True OutSpeak
+        e <em>O Jardim das Aflições</em>). Arraste os nós, filtre por origem ou clique em qualquer
+        elemento para inspecionar suas conexões.
+      </p>
+    </section>
+
+    <div class="graph-shell">
+      <div class="graph-stage">
+        <div class="graph-toolbar">
+          <div class="control-row" role="group" aria-label="Filtrar grafo por menção">
+            <button type="button" class="control-btn" data-graph-filter="all" aria-pressed="true">
+              Tudo
+            </button>
+            <button type="button" class="control-btn" data-graph-filter="mencao:cof" aria-pressed="false">
+              COF
+            </button>
+            <button type="button" class="control-btn" data-graph-filter="mencao:true-outspeak" aria-pressed="false">
+              True OutSpeak
+            </button>
+            <button type="button" class="control-btn" data-graph-filter="mencao:o-jardim-das-aflicoes" aria-pressed="false">
+              O Jardim das Aflições
+            </button>
+          </div>
+
+          <div class="control-row" role="group" aria-label="Controles de zoom do grafo">
+            <button type="button" class="control-btn" id="graph-zoom-out" aria-label="Reduzir zoom">−</button>
+            <button type="button" class="control-btn" id="graph-zoom-reset">Centralizar</button>
+            <button type="button" class="control-btn" id="graph-zoom-in" aria-label="Aumentar zoom">+</button>
+          </div>
+        </div>
+
+        <div class="graph-canvas-wrap" id="graph-canvas-wrap">
+          <svg
+            id="bibliography-svg"
+            viewBox="0 0 900 580"
+            role="img"
+            aria-label="Grafo interativo de conexões entre autores, idiomas, séculos e menções"
+          >
+            <g id="graph-viewport">
+              <g id="graph-edges"></g>
+              <g id="graph-nodes"></g>
+            </g>
+          </svg>
+        </div>
+
+        <div class="graph-legend">
+          <span><i class="legend-dot" style="background: #9a742b;"></i>Menção / Origem</span>
+          <span><i class="legend-dot" style="background: #5b2a34;"></i>Autor</span>
+          <span><i class="legend-dot" style="background: #2b4c65;"></i>Idioma</span>
+          <span><i class="legend-dot" style="background: #3d5a40;"></i>Século / Época</span>
+          <span style="margin-left: auto;">Arraste nós ou clique para focar</span>
+        </div>
+      </div>
+
+      <aside class="graph-inspector" id="graph-inspector" aria-live="polite">
+        <p class="reader-controls-title">Inspetor de nó</p>
+        <div id="inspector-content">
+          <h2 style="font-family: var(--font-serif); font-size: 1.5rem; margin: 0 0 0.45rem;">
+            Selecione um nó no mapa
+          </h2>
+          <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0 0 1rem;">
+            Clique em qualquer autor, idioma, século ou curso/obra de referência para visualizar
+            suas conexões diretas e navegar pelo acervo.
+          </p>
+          <p class="reader-controls-title" style="margin-top: 1.25rem;">Destaques rápidos</p>
+          <div class="control-row" id="inspector-quick-picks"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script is:inline id="bibliography-graph-data" type="application/json" set:html={JSON.stringify(graphData)} />
+
+  <script is:inline>
+    (function () {
+      const dataEl = document.getElementById('bibliography-graph-data');
+      const svg = document.getElementById('bibliography-svg');
+      const viewport = document.getElementById('graph-viewport');
+      const edgesLayer = document.getElementById('graph-edges');
+      const nodesLayer = document.getElementById('graph-nodes');
+      const inspectorContent = document.getElementById('inspector-content');
+      const quickPicks = document.getElementById('inspector-quick-picks');
+      const filterButtons = Array.from(document.querySelectorAll('[data-graph-filter]'));
+
+      if (!dataEl || !svg || !viewport || !edgesLayer || !nodesLayer) return;
+
+      const raw = JSON.parse(dataEl.textContent || '{"nodes":[],"edges":[]}');
+      const WIDTH = 900;
+      const HEIGHT = 580;
+      const CX = WIDTH / 2;
+      const CY = HEIGHT / 2;
+
+      const TYPE_STYLE = {
+        mencao: { r: 20, fill: '#9a742b', label: 'Menção / Origem' },
+        autor: { r: 12, fill: '#5b2a34', label: 'Autor' },
+        idioma: { r: 14, fill: '#2b4c65', label: 'Idioma original' },
+        seculo: { r: 13, fill: '#3d5a40', label: 'Século / Época' },
+      };
+
+      // Posicionamento inicial em anéis semânticos para estabilizar rápido
+      const nodes = raw.nodes.map((node, i) => {
+        const angle = (i / Math.max(1, raw.nodes.length)) * Math.PI * 2;
+        let radius = 190;
+        if (node.type === 'mencao') radius = 78;
+        else if (node.type === 'idioma') radius = 155;
+        else if (node.type === 'seculo') radius = 245;
+        else if (node.type === 'autor') radius = 210 + (i % 3) * 26;
+
+        return {
+          ...node,
+          x: CX + Math.cos(angle) * radius,
+          y: CY + Math.sin(angle) * radius,
+          vx: 0,
+          vy: 0,
+          fx: null,
+          fy: null,
+        };
+      });
+
+      const nodeById = new Map(nodes.map((n) => [n.id, n]));
+      const edges = raw.edges
+        .map((e) => ({
+          ...e,
+          s: nodeById.get(e.source),
+          t: nodeById.get(e.target),
+        }))
+        .filter((e) => e.s && e.t);
+
+      // Adjacência para highlight e inspetor
+      const neighbors = new Map(nodes.map((n) => [n.id, new Set()]));
+      edges.forEach((e) => {
+        neighbors.get(e.source)?.add(e.target);
+        neighbors.get(e.target)?.add(e.source);
+      });
+
+      // Pré-simula 140 iterações síncronas (rápido e sem jitter ao abrir)
+      function stepSimulation(iterations) {
+        for (let iter = 0; iter < iterations; iter += 1) {
+          // Repulsão entre nós
+          for (let i = 0; i < nodes.length; i += 1) {
+            const a = nodes[i];
+            for (let j = i + 1; j < nodes.length; j += 1) {
+              const b = nodes[j];
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const distSq = dx * dx + dy * dy + 0.01;
+              const dist = Math.sqrt(distSq);
+              const force = 2800 / distSq;
+              const fx = (dx / dist) * force;
+              const fy = (dy / dist) * force;
+              a.vx -= fx;
+              a.vy -= fy;
+              b.vx += fx;
+              b.vy += fy;
+            }
+          }
+
+          // Molas nas arestas
+          for (const edge of edges) {
+            const dx = edge.t.x - edge.s.x;
+            const dy = edge.t.y - edge.s.y;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            const ideal = edge.kind === 'mencao' ? 115 : 140;
+            const k = 0.032;
+            const force = (dist - ideal) * k;
+            const fx = (dx / dist) * force;
+            const fy = (dy / dist) * force;
+            edge.s.vx += fx;
+            edge.s.vy += fy;
+            edge.t.vx -= fx;
+            edge.t.vy -= fy;
+          }
+
+          // Gravidade suave ao centro + amortecimento
+          for (const n of nodes) {
+            if (n.fx !== null && n.fy !== null) {
+              n.x = n.fx;
+              n.y = n.fy;
+              n.vx = 0;
+              n.vy = 0;
+              continue;
+            }
+            n.vx += (CX - n.x) * 0.0045;
+            n.vy += (CY - n.y) * 0.0045;
+            n.vx *= 0.82;
+            n.vy *= 0.82;
+            n.x = Math.max(42, Math.min(WIDTH - 42, n.x + n.vx));
+            n.y = Math.max(38, Math.min(HEIGHT - 38, n.y + n.vy));
+          }
+        }
+      }
+
+      stepSimulation(150);
+
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const edgeEls = edges.map((e) => {
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('stroke', 'var(--border-strong)');
+        line.setAttribute('stroke-width', e.kind === 'mencao' ? '1.6' : '1.1');
+        line.setAttribute('stroke-opacity', '0.55');
+        edgesLayer.appendChild(line);
+        return { edge: e, el: line };
+      });
+
+      let selectedId = null;
+      let activeFilter = 'all';
+
+      const nodeEls = nodes.map((n) => {
+        const style = TYPE_STYLE[n.type] || TYPE_STYLE.autor;
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.style.cursor = 'pointer';
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('role', 'button');
+        g.setAttribute('aria-label', `${style.label}: ${n.label}`);
+
+        const circle = document.createElementNS(SVG_NS, 'circle');
+        circle.setAttribute('r', String(n.inCatalog ? style.r + 3 : style.r));
+        circle.setAttribute('fill', style.fill);
+        circle.setAttribute('stroke', n.inCatalog ? '#e8c476' : 'var(--bg)');
+        circle.setAttribute('stroke-width', n.inCatalog ? '3' : '2');
+
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.textContent = n.label;
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('y', String(style.r + 14));
+        label.setAttribute('font-size', n.type === 'mencao' ? '12' : '10.5');
+        label.setAttribute('font-weight', n.type === 'mencao' || n.inCatalog ? '700' : '500');
+        label.setAttribute('fill', 'var(--text)');
+        label.style.pointerEvents = 'none';
+
+        g.appendChild(circle);
+        g.appendChild(label);
+        nodesLayer.appendChild(g);
+
+        return { node: n, g, circle, label };
+      });
+
+      function renderPositions() {
+        edgeEls.forEach(({ edge, el }) => {
+          el.setAttribute('x1', edge.s.x.toFixed(1));
+          el.setAttribute('y1', edge.s.y.toFixed(1));
+          el.setAttribute('x2', edge.t.x.toFixed(1));
+          el.setAttribute('y2', edge.t.y.toFixed(1));
+        });
+
+        nodeEls.forEach(({ node, g }) => {
+          g.setAttribute('transform', `translate(${node.x.toFixed(1)}, ${node.y.toFixed(1)})`);
+        });
+      }
+
+      function computeVisibleSet() {
+        if (activeFilter === 'all') return null;
+        const visible = new Set([activeFilter]);
+        const directAuthors = neighbors.get(activeFilter) || new Set();
+        directAuthors.forEach((aid) => {
+          visible.add(aid);
+          (neighbors.get(aid) || new Set()).forEach((nid) => {
+            const targetNode = nodeById.get(nid);
+            if (targetNode && targetNode.type !== 'mencao') {
+              visible.add(nid);
+            }
+          });
+        });
+        return visible;
+      }
+
+      function applyVisualState(hoverId = null) {
+        const focusId = hoverId || selectedId;
+        const visibleSet = computeVisibleSet();
+        const focusNeighbors = focusId ? neighbors.get(focusId) : null;
+
+        nodeEls.forEach(({ node, g }) => {
+          const isVisible = !visibleSet || visibleSet.has(node.id);
+          g.style.display = isVisible ? '' : 'none';
+          if (!isVisible) return;
+
+          if (!focusId) {
+            g.style.opacity = '1';
+          } else if (node.id === focusId || focusNeighbors?.has(node.id)) {
+            g.style.opacity = '1';
+          } else {
+            g.style.opacity = '0.22';
+          }
+        });
+
+        edgeEls.forEach(({ edge, el }) => {
+          const isVisible =
+            !visibleSet || (visibleSet.has(edge.source) && visibleSet.has(edge.target));
+          el.style.display = isVisible ? '' : 'none';
+          if (!isVisible) return;
+
+          if (!focusId) {
+            el.setAttribute('stroke', 'var(--border-strong)');
+            el.setAttribute('stroke-opacity', '0.52');
+          } else if (edge.source === focusId || edge.target === focusId) {
+            el.setAttribute('stroke', 'var(--accent)');
+            el.setAttribute('stroke-opacity', '0.95');
+          } else {
+            el.setAttribute('stroke', 'var(--border-strong)');
+            el.setAttribute('stroke-opacity', '0.12');
+          }
+        });
+      }
+
+      function renderInspector(node) {
+        if (!inspectorContent || !node) return;
+        const style = TYPE_STYLE[node.type] || TYPE_STYLE.autor;
+        const connected = Array.from(neighbors.get(node.id) || [])
+          .map((id) => nodeById.get(id))
+          .filter(Boolean);
+
+        inspectorContent.innerHTML = '';
+
+        const badge = document.createElement('span');
+        badge.className = 'badge badge-accent';
+        badge.textContent = node.inCatalog ? `${style.label} · Publicado no acervo` : style.label;
+        inspectorContent.appendChild(badge);
+
+        const title = document.createElement('h2');
+        title.style.fontFamily = 'var(--font-serif)';
+        title.style.fontSize = '1.55rem';
+        title.style.margin = '0.55rem 0 0.25rem';
+        title.textContent = node.label;
+        inspectorContent.appendChild(title);
+
+        const sub = document.createElement('p');
+        sub.style.margin = '0 0 0.75rem';
+        sub.style.fontSize = '0.88rem';
+        sub.style.fontWeight = '600';
+        sub.style.color = 'var(--accent)';
+        sub.textContent = node.subtitle;
+        inspectorContent.appendChild(sub);
+
+        const details = document.createElement('p');
+        details.style.margin = '0 0 1rem';
+        details.style.fontSize = '0.9rem';
+        details.style.color = 'var(--text-muted)';
+        details.textContent = node.details;
+        inspectorContent.appendChild(details);
+
+        if (node.href) {
+          const action = document.createElement('a');
+          action.className = 'btn btn-primary';
+          action.href = node.href;
+          action.style.marginBottom = '1.1rem';
+          action.textContent = node.inCatalog ? 'Abrir obra no acervo →' : 'Ver na Linha do Tempo DP →';
+          inspectorContent.appendChild(action);
+        }
+
+        const connHeading = document.createElement('p');
+        connHeading.className = 'reader-controls-title';
+        connHeading.style.marginTop = '0.5rem';
+        connHeading.textContent = `Conexões diretas (${connected.length})`;
+        inspectorContent.appendChild(connHeading);
+
+        const row = document.createElement('div');
+        row.className = 'control-row';
+        connected.forEach((cn) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'control-btn';
+          btn.textContent = cn.label;
+          btn.addEventListener('click', () => selectNode(cn.id));
+          row.appendChild(btn);
+        });
+        inspectorContent.appendChild(row);
+      }
+
+      function selectNode(id) {
+        selectedId = id;
+        const node = nodeById.get(id);
+        if (node) renderInspector(node);
+        applyVisualState();
+      }
+
+      // Pan & Zoom
+      let zoom = 1;
+      let panX = 0;
+      let panY = 0;
+
+      function applyTransform() {
+        viewport.setAttribute('transform', `translate(${panX.toFixed(1)}, ${panY.toFixed(1)}) scale(${zoom.toFixed(2)})`);
+      }
+
+      document.getElementById('graph-zoom-in')?.addEventListener('click', () => {
+        zoom = Math.min(2.2, zoom + 0.2);
+        applyTransform();
+      });
+      document.getElementById('graph-zoom-out')?.addEventListener('click', () => {
+        zoom = Math.max(0.55, zoom - 0.2);
+        applyTransform();
+      });
+      document.getElementById('graph-zoom-reset')?.addEventListener('click', () => {
+        zoom = 1;
+        panX = 0;
+        panY = 0;
+        selectedId = null;
+        applyTransform();
+        applyVisualState();
+      });
+
+      // Drag de nós e pan do palco
+      let draggedNode = null;
+      let panning = false;
+      let dragStart = { x: 0, y: 0 };
+
+      function svgPoint(clientX, clientY) {
+        const rect = svg.getBoundingClientRect();
+        const x = ((clientX - rect.left) / rect.width) * WIDTH;
+        const y = ((clientY - rect.top) / rect.height) * HEIGHT;
+        return { x: (x - panX) / zoom, y: (y - panY) / zoom };
+      }
+
+      nodeEls.forEach(({ node, g }) => {
+        g.addEventListener('mouseenter', () => applyVisualState(node.id));
+        g.addEventListener('mouseleave', () => applyVisualState(null));
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectNode(node.id);
+        });
+        g.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectNode(node.id);
+          }
+        });
+        g.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          draggedNode = node;
+          const pt = svgPoint(e.clientX, e.clientY);
+          node.fx = pt.x;
+          node.fy = pt.y;
+        });
+      });
+
+      svg.addEventListener('pointerdown', (e) => {
+        if (draggedNode) return;
+        panning = true;
+        dragStart = { x: e.clientX - panX, y: e.clientY - panY };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (draggedNode) {
+          const pt = svgPoint(e.clientX, e.clientY);
+          draggedNode.x = pt.x;
+          draggedNode.y = pt.y;
+          draggedNode.fx = pt.x;
+          draggedNode.fy = pt.y;
+          renderPositions();
+        } else if (panning) {
+          panX = e.clientX - dragStart.x;
+          panY = e.clientY - dragStart.y;
+          applyTransform();
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (draggedNode) {
+          draggedNode.fx = null;
+          draggedNode.fy = null;
+          draggedNode = null;
+        }
+        panning = false;
+      });
+
+      // Filtros de menção
+      filterButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.getAttribute('data-graph-filter') || 'all';
+          filterButtons.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+          if (activeFilter !== 'all') {
+            selectNode(activeFilter);
+          } else {
+            selectedId = null;
+            applyVisualState();
+          }
+        });
+      });
+
+      // Destaques rápidos no inspetor inicial
+      if (quickPicks) {
+        const sampleIds = [
+          'mencao:cof',
+          'mencao:o-jardim-das-aflicoes',
+          'autor:julien-benda',
+          'autor:ernst-robert-curtius',
+          'autor:aristoteles',
+        ];
+        sampleIds.forEach((id) => {
+          const n = nodeById.get(id);
+          if (!n) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'control-btn';
+          btn.textContent = n.label;
+          btn.addEventListener('click', () => selectNode(n.id));
+          quickPicks.appendChild(btn);
+        });
+      }
+
+      renderPositions();
+      applyTransform();
+      applyVisualState();
+    })();
+  </script>
+</BaseLayout>

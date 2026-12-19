@@ -1,0 +1,114 @@
+---
+import type { BookMeta } from '../lib/acervo';
+
+interface Props {
+  meta: Pick<
+    BookMeta,
+    'slug' | 'titulo_pt' | 'autor' | 'idioma_original' | 'ano_falecimento'
+  >;
+  size?: 'sm' | 'lg';
+  href?: string;
+}
+
+const { meta, size = 'sm', href } = Astro.props;
+
+function getBindingPalette(idioma: string, anoFalecimento: number) {
+  const norm = idioma
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  let base = { from: '#2d2533', to: '#18141d', pattern: 'lines' as 'rosette' | 'diamond' | 'lines' };
+
+  if (norm.includes('frances')) {
+    base = { from: '#52222b', to: '#2d1117', pattern: 'diamond' };
+  } else if (norm.includes('alemao')) {
+    base = { from: '#1f3042', to: '#111b26', pattern: 'lines' };
+  } else if (norm.includes('ingles')) {
+    base = { from: '#1f382e', to: '#12221b', pattern: 'diamond' };
+  } else if (norm.includes('latim') || norm.includes('grego')) {
+    base = { from: '#363d24', to: '#1d2213', pattern: 'rosette' };
+  } else if (
+    norm.includes('italiano') ||
+    norm.includes('espanhol') ||
+    norm.includes('portugues')
+  ) {
+    base = { from: '#52301e', to: '#2e1a10', pattern: 'diamond' };
+  } else if (norm.includes('russo')) {
+    base = { from: '#422320', to: '#241210', pattern: 'lines' };
+  }
+
+  if (anoFalecimento < 1500) {
+    base.pattern = 'rosette';
+  } else if (anoFalecimento < 1900) {
+    base.pattern = 'diamond';
+  }
+
+  return base;
+}
+
+function getEraShortLabel(anoFalecimento: number): string {
+  if (!Number.isFinite(anoFalecimento)) return 'CLÁSSICO';
+  if (anoFalecimento < 0) return 'ANTIGUIDADE';
+  if (anoFalecimento < 1500) return 'MEDIEVO';
+  const century = Math.ceil(anoFalecimento / 100);
+  const romans: Record<number, string> = {
+    15: 'XV',
+    16: 'XVI',
+    17: 'XVII',
+    18: 'XVIII',
+    19: 'XIX',
+    20: 'XX',
+    21: 'XXI',
+  };
+  return `SÉC. ${romans[century] || century}`;
+}
+
+const palette = getBindingPalette(meta.idioma_original, meta.ano_falecimento);
+const eraLabel = getEraShortLabel(meta.ano_falecimento);
+const coverStyle = `background: linear-gradient(155deg, ${palette.from} 0%, ${palette.to} 100%);`;
+const classes = `book-cover${size === 'lg' ? ' book-cover--lg' : ''}`;
+const Tag = href ? 'a' : 'div';
+---
+
+<Tag
+  class={classes}
+  style={coverStyle}
+  href={href}
+  aria-label={href ? `Abrir ficha de ${meta.titulo_pt}` : `Capa tipográfica de ${meta.titulo_pt}`}
+>
+  <span class="book-cover-spine" aria-hidden="true"></span>
+  <span class="book-cover-frame" aria-hidden="true"></span>
+
+  <svg class="book-cover-ornament" viewBox="0 0 200 300" preserveAspectRatio="none" aria-hidden="true">
+    {palette.pattern === 'rosette' && (
+      <g fill="none" stroke="#dec084" stroke-width="0.9">
+        <circle cx="105" cy="150" r="62" />
+        <circle cx="105" cy="150" r="44" stroke-dasharray="3 4" />
+        <path d="M105 78 L105 222 M33 150 L177 150" />
+      </g>
+    )}
+    {palette.pattern === 'diamond' && (
+      <g fill="none" stroke="#dec084" stroke-width="0.85">
+        <polygon points="105,64 166,150 105,236 44,150" />
+        <polygon points="105,86 150,150 105,214 60,150" stroke-dasharray="2 4" />
+      </g>
+    )}
+    {palette.pattern === 'lines' && (
+      <g fill="none" stroke="#dec084" stroke-width="0.8">
+        <line x1="28" y1="62" x2="182" y2="62" />
+        <line x1="28" y1="238" x2="182" y2="238" />
+        <rect x="42" y="76" width="126" height="148" stroke-dasharray="2 5" />
+      </g>
+    )}
+  </svg>
+
+  <span class="book-cover-top">{meta.idioma_original} · {eraLabel}</span>
+
+  <div class="book-cover-center">
+    <div class="book-cover-title">{meta.titulo_pt}</div>
+    <div class="book-cover-rule" aria-hidden="true"></div>
+  </div>
+
+  <span class="book-cover-author">{meta.autor}</span>
+</Tag>

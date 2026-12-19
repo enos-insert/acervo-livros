@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import CommandPalette from '../components/CommandPalette.astro';
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -45,6 +46,14 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       href={buildCanonicalUrl('/rss.xml')}
     />
 
+    <!-- Tipografia editorial: EB Garamond + Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
     <!-- Open Graph -->
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content={SITE_NAME} />
@@ -70,10 +79,21 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
             document.documentElement.setAttribute('data-theme', savedTheme);
           } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
             document.documentElement.setAttribute('data-theme', 'dark');
+          } else {
+            document.documentElement.setAttribute('data-theme', 'light');
           }
+
           const savedScale = localStorage.getItem('acervo-font-scale');
           if (savedScale) {
             document.documentElement.style.setProperty('--reader-font-scale', savedScale);
+          }
+          const savedLineHeight = localStorage.getItem('acervo-line-height');
+          if (savedLineHeight) {
+            document.documentElement.style.setProperty('--reader-line-height', savedLineHeight);
+          }
+          const savedMaxWidth = localStorage.getItem('acervo-max-width');
+          if (savedMaxWidth) {
+            document.documentElement.style.setProperty('--reader-max-width', savedMaxWidth);
           }
         } catch (_) {}
       })();
@@ -92,6 +112,18 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         <nav class="site-nav" aria-label="Navegação principal">
           <a href="/" aria-current={currentPath === '/' ? 'page' : undefined}>Catálogo</a>
           <a
+            href="/grafo/"
+            aria-current={currentPath.startsWith('/grafo') ? 'page' : undefined}
+          >
+            Grafo
+          </a>
+          <a
+            href="/dominio-publico/"
+            aria-current={currentPath.startsWith('/dominio-publico') ? 'page' : undefined}
+          >
+            DP 2027–2036
+          </a>
+          <a
             href="/glossarios/"
             aria-current={currentPath.startsWith('/glossarios') ? 'page' : undefined}
           >
@@ -101,17 +133,64 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
             href="/sobre/"
             aria-current={currentPath.startsWith('/sobre') ? 'page' : undefined}
           >
-            Sobre e Metodologia
+            Sobre
           </a>
-          <a href="/rss.xml">RSS</a>
-          <button
-            type="button"
-            class="theme-toggle"
-            id="global-theme-toggle"
-            aria-label="Alternar tema claro e escuro"
-          >
-            Tema
-          </button>
+
+          <div class="header-actions">
+            <button
+              type="button"
+              class="cmd-trigger"
+              data-open-command-palette
+              aria-label="Abrir busca rápida (Ctrl+K)"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5" />
+                <line x1="20" y1="20" x2="16.5" y2="16.5" />
+              </svg>
+              <span>Buscar</span>
+              <kbd id="cmd-shortcut-hint">Ctrl K</kbd>
+            </button>
+
+            <button
+              type="button"
+              class="theme-icon-btn"
+              id="global-theme-toggle"
+              aria-label="Alternar para modo escuro"
+              title="Alternar tema"
+            >
+              <!-- Sol (visível no modo escuro para voltar ao claro) -->
+              <svg
+                class="icon-sun"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4.2" />
+                <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.55-1.55M17.52 6.48l1.55-1.55" />
+              </svg>
+              <!-- Lua (visível no modo claro/sépia para ir ao escuro) -->
+              <svg
+                class="icon-moon"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20.2 14.4A8.5 8.5 0 0 1 9.6 3.8a8.5 8.5 0 1 0 10.6 10.6Z" />
+              </svg>
+            </button>
+          </div>
         </nav>
       </div>
     </header>
@@ -123,7 +202,9 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <footer class="site-footer">
       <div class="container footer-inner">
         <div>
-          <strong>{SITE_NAME}</strong>
+          <strong style="font-family: var(--font-serif); font-size: 1.08rem; color: var(--text);">
+            {SITE_NAME}
+          </strong>
           <p style="margin: 0.35rem 0 0; max-width: 60ch;">
             Edições gratuitas de estudo baseadas em obras em domínio público (Lei 9.610/98).
             Acesso aberto em Markdown e PDF — nunca pague por este material.
@@ -131,6 +212,8 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         </div>
         <div class="footer-links">
           <a href="/">Catálogo</a>
+          <a href="/grafo/">Grafo</a>
+          <a href="/dominio-publico/">DP 2027–2036</a>
           <a href="/glossarios/">Glossários</a>
           <a href="/sobre/">Sobre e Transparência</a>
           <a href="/sitemap.xml">Sitemap</a>
@@ -139,17 +222,31 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       </div>
     </footer>
 
+    <CommandPalette />
+
     <script is:inline>
       (function () {
         const btn = document.getElementById('global-theme-toggle');
-        if (!btn) return;
+        const shortcutHint = document.getElementById('cmd-shortcut-hint');
 
-        function updateLabel() {
-          const current = document.documentElement.getAttribute('data-theme') || 'light';
-          btn.textContent = current === 'dark' ? 'Tema: Escuro' : current === 'sepia' ? 'Tema: Sépia' : 'Tema: Claro';
+        if (shortcutHint && /Mac|iPhone|iPad/i.test(navigator.platform || '')) {
+          shortcutHint.textContent = '⌘K';
         }
 
-        updateLabel();
+        if (!btn) return;
+
+        function syncButtonState() {
+          const current = document.documentElement.getAttribute('data-theme') || 'light';
+          const isDark = current === 'dark';
+          btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+          btn.setAttribute(
+            'aria-label',
+            isDark ? 'Alternar para modo claro' : 'Alternar para modo escuro'
+          );
+          btn.setAttribute('title', isDark ? 'Modo claro' : 'Modo escuro');
+        }
+
+        syncButtonState();
 
         btn.addEventListener('click', function () {
           const current = document.documentElement.getAttribute('data-theme') || 'light';
@@ -158,11 +255,11 @@ const jsonLdItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
           try {
             localStorage.setItem('acervo-theme', next);
           } catch (_) {}
-          updateLabel();
+          syncButtonState();
           window.dispatchEvent(new CustomEvent('acervo:theme-changed', { detail: next }));
         });
 
-        window.addEventListener('acervo:theme-changed', updateLabel);
+        window.addEventListener('acervo:theme-changed', syncButtonState);
       })();
     </script>
   </body>

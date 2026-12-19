@@ -17,6 +17,8 @@ export const GET: APIRoute = () => {
 
   const urls: Array<{ loc: string; lastmod: string; priority: string }> = [
     { loc: buildCanonicalUrl('/'), lastmod: today, priority: '1.0' },
+    { loc: buildCanonicalUrl('/grafo/'), lastmod: today, priority: '0.8' },
+    { loc: buildCanonicalUrl('/dominio-publico/'), lastmod: today, priority: '0.8' },
     { loc: buildCanonicalUrl('/glossarios/'), lastmod: today, priority: '0.7' },
     { loc: buildCanonicalUrl('/sobre/'), lastmod: today, priority: '0.6' },
   ];

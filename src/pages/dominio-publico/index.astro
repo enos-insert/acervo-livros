@@ -1,0 +1,146 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DpCountdown from '../../components/DpCountdown.astro';
+import {
+  DP_TIMELINE_WORKS,
+  getFeatured2027Works,
+  getTimelineYears,
+} from '../../lib/dp-timeline';
+import { SITE_NAME, buildCanonicalUrl } from '../../lib/site';
+
+const years = getTimelineYears();
+const featured2027 = getFeatured2027Works();
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: `Linha do Tempo do Domínio Público (2027–2036) — ${SITE_NAME}`,
+  description:
+    'Calendário de obras literárias e filosóficas que entram em domínio público no Brasil entre 2027 e 2036 segundo a Lei nº 9.610/98.',
+  url: buildCanonicalUrl('/dominio-publico/'),
+  numberOfItems: DP_TIMELINE_WORKS.length,
+};
+---
+
+<BaseLayout
+  title="Linha do Tempo do Domínio Público (2027–2036)"
+  description="Contagem regressiva até 1º de janeiro de 2027 e calendário editorial das próximas obras clássicas que entram em domínio público no Brasil até 2036."
+  canonicalPath="/dominio-publico/"
+  jsonLd={jsonLd}
+>
+  <div class="container">
+    <section class="hero">
+      <p class="hero-eyebrow">Calendário Editorial · Lei nº 9.610/98</p>
+      <h1>Linha do Tempo do Domínio Público (2027–2036)</h1>
+      <p>
+        No Brasil, obras de autoria individual ingressam em domínio público em 1º de janeiro do ano
+        seguinte aos 70 anos do falecimento do autor. Acompanhe a contagem regressiva para o lote de
+        2027 e a fila de títulos prioritários para os próximos dez anos.
+      </p>
+    </section>
+
+    <section class="dp-banner" style="margin-top: 0;" aria-labelledby="titulo-contagem-2027">
+      <p class="hero-eyebrow" style="margin-bottom: 0.35rem;">Próximo marco legal · 1º de janeiro de 2027</p>
+      <h2 id="titulo-contagem-2027" style="font-family: var(--font-serif); font-size: 1.85rem; margin: 0 0 0.35rem;">
+        Contagem regressiva para o Lote de 2027 (autores falecidos em 1956)
+      </h2>
+
+      <DpCountdown idPrefix="timeline-cd" />
+
+      <div class="dp-featured-grid">
+        {featured2027.map((work) => (
+          <article class="dp-featured-card">
+            <div class="book-card-badges">
+              <span class="badge badge-accent">Destaque 2027</span>
+              <span class="badge badge-muted">{work.idioma}</span>
+              <span class="badge badge-warn">Falec. {work.anoFalecimento}</span>
+            </div>
+            <h3>{work.tituloPt}</h3>
+            <p class="book-original" style="margin-top: 0;">{work.tituloOriginal}</p>
+            <p class="book-author" style="margin-top: 0.35rem;">{work.autor}</p>
+            <p style="margin: 0.55rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
+              {work.nota}
+            </p>
+            <p style="margin: 0.65rem 0 0; font-size: 0.8rem; color: var(--accent); font-weight: 600;">
+              Referência: {work.mencao}
+            </p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section style="margin-top: 2.25rem;" aria-label="Filtrar linha do tempo por ano">
+      <div class="control-row" role="group" aria-label="Selecionar ano de entrada em domínio público">
+        <button type="button" class="control-btn" data-year-filter="all" aria-pressed="true">
+          Todos (2027–2036)
+        </button>
+        {years.map((year) => (
+          <button type="button" class="control-btn" data-year-filter={String(year)} aria-pressed="false">
+            {year}
+          </button>
+        ))}
+      </div>
+
+      <div class="timeline-track">
+        {years.map((year) => {
+          const works = DP_TIMELINE_WORKS.filter((w) => w.anoDpBr === year);
+          const deathYear = year - 71;
+          return (
+            <section
+              class="timeline-year-block"
+              id={`ano-${year}`}
+              data-timeline-year={String(year)}
+            >
+              <span class="timeline-year-dot" aria-hidden="true"></span>
+              <h2 class="timeline-year-heading">
+                <span>1º de janeiro de {year}</span>
+                <span style="font-family: var(--font-sans); font-size: 0.84rem; font-weight: 500; color: var(--text-muted);">
+                  Autores falecidos em {deathYear}
+                </span>
+              </h2>
+
+              <div class="timeline-works-grid">
+                {works.map((work) => (
+                  <article class={`timeline-card${work.destaque ? ' timeline-card--featured' : ''}`}>
+                    <div class="book-card-badges">
+                      {work.destaque && <span class="badge badge-accent">Prioridade</span>}
+                      <span class="badge badge-muted">{work.idioma}</span>
+                      <span class="badge badge-muted">{work.mencao}</span>
+                    </div>
+                    <h3>{work.tituloPt}</h3>
+                    <p class="book-original" style="margin-top: 0;">{work.tituloOriginal}</p>
+                    <p class="book-author" style="margin-top: 0.35rem;">{work.autor}</p>
+                    <p style="margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
+                      {work.nota}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  </div>
+
+  <script is:inline>
+    (function () {
+      const buttons = Array.from(document.querySelectorAll('[data-year-filter]'));
+      const blocks = Array.from(document.querySelectorAll('[data-timeline-year]'));
+      if (buttons.length === 0 || blocks.length === 0) return;
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const selected = btn.getAttribute('data-year-filter') || 'all';
+          buttons.forEach((b) =>
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false')
+          );
+          blocks.forEach((block) => {
+            const year = block.getAttribute('data-timeline-year');
+            block.style.display = selected === 'all' || year === selected ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

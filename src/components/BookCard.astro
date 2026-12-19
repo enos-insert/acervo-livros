@@ -1,6 +1,7 @@
 ---
 import type { BookData } from '../lib/acervo';
 import { STATUS_DP_META, formatYear } from '../lib/site';
+import BookCover from './BookCover.astro';
 
 interface Props {
   book: BookData;
@@ -32,22 +33,28 @@ const searchBlob = [
   data-origem={meta.mencao_origem.toLowerCase()}
   data-search={searchBlob}
 >
-  <div class="book-card-badges">
-    <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.shortLabel}</span>
-    <span class="badge badge-muted">{meta.idioma_original}</span>
-    <span class="badge badge-accent">{meta.mencao_origem}</span>
-  </div>
+  <div class="book-card-top">
+    <BookCover meta={meta} size="sm" href={`/livros/${meta.slug}/`} />
 
-  <div>
-    <h2>
-      <a href={`/livros/${meta.slug}/`}>{meta.titulo_pt}</a>
-    </h2>
-    <p class="book-original">{meta.titulo_original}</p>
-  </div>
+    <div>
+      <div class="book-card-badges">
+        <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.shortLabel}</span>
+        <span class="badge badge-muted">{meta.idioma_original}</span>
+        <span class="badge badge-accent">{meta.mencao_origem}</span>
+      </div>
 
-  <p class="book-author">
-    {meta.autor} <span style="color: var(--text-muted); font-weight: 400;">(m. {formatYear(meta.ano_falecimento)} · DP BR: {formatYear(meta.ano_entrada_dp_br)})</span>
-  </p>
+      <h2>
+        <a href={`/livros/${meta.slug}/`}>{meta.titulo_pt}</a>
+      </h2>
+      <p class="book-original">{meta.titulo_original}</p>
+      <p class="book-author">
+        {meta.autor}{' '}
+        <span style="font-family: var(--font-sans); font-size: 0.78rem; color: var(--text-muted); font-weight: 400;">
+          (m. {formatYear(meta.ano_falecimento)} · DP BR {formatYear(meta.ano_entrada_dp_br)})
+        </span>
+      </p>
+    </div>
+  </div>
 
   <p class="book-summary">{meta.resumo}</p>
 
@@ -55,7 +62,7 @@ const searchBlob = [
     <span style="color: var(--text-muted);">
       {chapters.length} {chapters.length === 1 ? 'capítulo' : 'capítulos'} · PDF {meta.pdf.tamanho_mb.toFixed(1)} MB
     </span>
-    <div style="display: flex; gap: 0.75rem; align-items: center;">
+    <div style="display: flex; gap: 0.85rem; align-items: center;">
       <a href={`/livros/${meta.slug}/`}>Ficha da obra</a>
       {firstChapterUrl && (
         <a href={firstChapterUrl} style="font-weight: 600;">Ler agora &rarr;</a>

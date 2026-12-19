@@ -1,0 +1,84 @@
+---
+import { DP_COUNTDOWN_TARGET_ISO } from '../lib/dp-timeline';
+
+interface Props {
+  idPrefix?: string;
+}
+
+const { idPrefix = 'dp-cd' } = Astro.props;
+---
+
+<div class="dp-countdown-wrap" data-dp-countdown data-target={DP_COUNTDOWN_TARGET_ISO}>
+  <div class="dp-countdown-grid" role="timer" aria-live="off" aria-label="Contagem regressiva até 1º de janeiro de 2027">
+    <div class="dp-countdown-cell">
+      <span class="dp-countdown-num" data-cd-days id={`${idPrefix}-days`}>--</span>
+      <span class="dp-countdown-label">Dias</span>
+    </div>
+    <div class="dp-countdown-cell">
+      <span class="dp-countdown-num" data-cd-hours id={`${idPrefix}-hours`}>--</span>
+      <span class="dp-countdown-label">Horas</span>
+    </div>
+    <div class="dp-countdown-cell">
+      <span class="dp-countdown-num" data-cd-mins id={`${idPrefix}-mins`}>--</span>
+      <span class="dp-countdown-label">Min</span>
+    </div>
+    <div class="dp-countdown-cell">
+      <span class="dp-countdown-num" data-cd-secs id={`${idPrefix}-secs`}>--</span>
+      <span class="dp-countdown-label">Seg</span>
+    </div>
+  </div>
+  <p data-cd-status style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
+    Fuso de Brasília (UTC-3) · Entrada em vigor em 1º de janeiro de 2027 (Lei nº 9.610/98, art. 41).
+  </p>
+</div>
+
+<script is:inline>
+  (function () {
+    const containers = document.querySelectorAll('[data-dp-countdown]');
+    if (containers.length === 0) return;
+
+    function pad(n) {
+      return String(Math.max(0, n)).padStart(2, '0');
+    }
+
+    function tick() {
+      const now = Date.now();
+      containers.forEach((el) => {
+        const targetMs = Date.parse(el.getAttribute('data-target') || '2027-01-01T00:00:00-03:00');
+        const diff = targetMs - now;
+
+        const daysEl = el.querySelector('[data-cd-days]');
+        const hoursEl = el.querySelector('[data-cd-hours]');
+        const minsEl = el.querySelector('[data-cd-mins]');
+        const secsEl = el.querySelector('[data-cd-secs]');
+        const statusEl = el.querySelector('[data-cd-status]');
+
+        if (diff <= 0) {
+          if (daysEl) daysEl.textContent = '00';
+          if (hoursEl) hoursEl.textContent = '00';
+          if (minsEl) minsEl.textContent = '00';
+          if (secsEl) secsEl.textContent = '00';
+          if (statusEl) {
+            statusEl.textContent =
+              'O lote de 2027 (autores falecidos em 1956) já ingressou em Domínio Público no Brasil!';
+          }
+          return;
+        }
+
+        const totalSeconds = Math.floor(diff / 1000);
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const mins = Math.floor((totalSeconds % 3600) / 60);
+        const secs = totalSeconds % 60;
+
+        if (daysEl) daysEl.textContent = pad(days);
+        if (hoursEl) hoursEl.textContent = pad(hours);
+        if (minsEl) minsEl.textContent = pad(mins);
+        if (secsEl) secsEl.textContent = pad(secs);
+      });
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  })();
+</script>
