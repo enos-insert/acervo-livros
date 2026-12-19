@@ -13,7 +13,8 @@ export type StatusDP =
   | 'dominio_publico'
   | 'em_verificacao'
   | 'dominio_publico_eua'
-  | 'restrito';
+  | 'restrito'
+  | 'protegido_nao_publicar';
 
 export const STATUS_DP_META: Record<
   StatusDP,
@@ -37,6 +38,11 @@ export const STATUS_DP_META: Record<
   restrito: {
     label: 'Direitos em vigor / Restrito',
     shortLabel: 'Restrito',
+    tone: 'muted',
+  },
+  protegido_nao_publicar: {
+    label: 'Protegido (quarentena — não publicar)',
+    shortLabel: 'Quarentena',
     tone: 'muted',
   },
 };

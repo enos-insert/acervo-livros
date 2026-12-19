@@ -19,6 +19,9 @@ brutos/
 scans/
 .cache/
 
+# Arquivos privados de obras em quarentena (não subir para o GitHub remoto nem publicar)
+acervo/*/arquivos/
+
 # Sistema operacional e editores
 .DS_Store
 Thumbs.db

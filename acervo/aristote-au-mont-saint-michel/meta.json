@@ -1,0 +1,25 @@
+{
+  "slug": "aristote-au-mont-saint-michel",
+  "titulo_pt": "Aristóteles no Monte Saint-Michel",
+  "titulo_original": "Aristote au Mont-Saint-Michel",
+  "autor": "Sylvain Gouguenheim",
+  "idioma_original": "Francês",
+  "mencao_origem": "COF 04 – Vídeo 1 – 01:53:30",
+  "status_dp": "protegido_nao_publicar",
+  "publicacao_publica": false,
+  "exibir_no_catalogo": false,
+  "indexar_seo": false,
+  "downloads": {
+    "traduzido": {
+      "disponivel": true,
+      "url": "acervo/aristote-au-mont-saint-michel/arquivos/aristote-au-mont-saint-michel-pt-br.pdf",
+      "tamanho_mb": 2.96
+    },
+    "original": {
+      "disponivel": true,
+      "url": "acervo/aristote-au-mont-saint-michel/arquivos/aristote-au-mont-saint-michel-fr.pdf",
+      "tamanho_mb": 0,
+      "fonte": "Edição original de referência (uso restrito)"
+    }
+  }
+}

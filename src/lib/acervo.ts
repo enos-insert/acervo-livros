@@ -9,6 +9,13 @@ export interface BookPdfMeta {
   tamanho_mb: number;
 }
 
+export interface BookDownloadEntry {
+  disponivel: boolean;
+  url: string;
+  tamanho_mb: number;
+  fonte?: string;
+}
+
 export interface BookMeta {
   slug: string;
   titulo_pt: string;
@@ -23,6 +30,26 @@ export interface BookMeta {
   resumo: string;
   traducao_ia_revisada: boolean;
   pdf: BookPdfMeta;
+  publicacao_publica?: boolean;
+  exibir_no_catalogo?: boolean;
+  indexar_seo?: boolean;
+  downloads?: {
+    traduzido?: BookDownloadEntry;
+    original?: BookDownloadEntry;
+  };
+}
+
+/**
+ * Retorna true apenas para obras liberadas para publicação pública no site.
+ * Obras com status_dp="protegido_nao_publicar", publicacao_publica=false ou
+ * exibir_no_catalogo=false permanecem em quarentena e nunca entram no build público.
+ */
+export function isPublicBookMeta(meta: Partial<BookMeta> | null | undefined): boolean {
+  if (!meta) return false;
+  if (meta.status_dp === 'protegido_nao_publicar') return false;
+  if (meta.publicacao_publica === false) return false;
+  if (meta.exibir_no_catalogo === false) return false;
+  return true;
 }
 
 export interface HeadingItem {
@@ -310,11 +337,21 @@ function loadBookFromFolder(folderName: string): BookData | null {
   const metaPath = path.join(bookDir, 'meta.json');
   const capitulosDir = path.join(bookDir, 'capitulos');
 
-  if (!fs.existsSync(metaPath) || !fs.existsSync(capitulosDir)) {
+  if (!fs.existsSync(metaPath)) {
     return null;
   }
 
   const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as BookMeta;
+
+  // Bloqueio estrito de quarentena: nunca renderizar capítulos, glossário ou ficha pública
+  if (!isPublicBookMeta(meta)) {
+    return null;
+  }
+
+  if (!fs.existsSync(capitulosDir)) {
+    return null;
+  }
+
   let newestMtime = fs.statSync(metaPath).mtimeMs;
 
   // Carrega glossário primeiro para cruzar termos inline nos capítulos

@@ -9,6 +9,7 @@ dist/
 *.epub
 *.djvu
 public/downloads/
+acervo/*/arquivos/
 raw-pdfs/
 brutos/
 scans/

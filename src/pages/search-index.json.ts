@@ -11,7 +11,12 @@ export interface SearchIndexItem {
 }
 
 export const GET: APIRoute = () => {
-  const books = getAllBooks();
+  const books = getAllBooks().filter(
+    (book) =>
+      book.meta.publicacao_publica !== false &&
+      book.meta.exibir_no_catalogo !== false &&
+      book.meta.status_dp !== 'protegido_nao_publicar'
+  );
   const glossaryEntries = getAllGlossaryEntries();
   const items: SearchIndexItem[] = [];
 

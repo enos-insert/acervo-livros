@@ -12,9 +12,14 @@ function escapeXml(value: string): string {
 }
 
 export const GET: APIRoute = () => {
-  const books = [...getAllBooks()].sort(
-    (a, b) => b.lastModified.getTime() - a.lastModified.getTime()
-  );
+  const books = getAllBooks()
+    .filter(
+      (book) =>
+        book.meta.indexar_seo !== false &&
+        book.meta.publicacao_publica !== false &&
+        book.meta.status_dp !== 'protegido_nao_publicar'
+    )
+    .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
 
   const siteUrl = buildCanonicalUrl('/');
   const rssUrl = buildCanonicalUrl('/rss.xml');

@@ -22,7 +22,9 @@ const origens = Array.from(new Set(books.map((b) => b.meta.mencao_origem))).sort
   a.localeCompare(b, 'pt-BR')
 );
 
-const statusOptions = Object.entries(STATUS_DP_META);
+const statusOptions = Object.entries(STATUS_DP_META).filter(
+  ([key]) => key !== 'protegido_nao_publicar'
+);
 
 const jsonLd = [
   {

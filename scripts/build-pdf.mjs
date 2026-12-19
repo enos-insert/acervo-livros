@@ -29,6 +29,7 @@ const STATUS_LABELS = {
   em_verificacao: 'Em verificação jurídica de domínio público',
   dominio_publico_eua: 'Domínio Público nos EUA (verificar status no Brasil)',
   restrito: 'Uso restrito / Direitos em vigor',
+  protegido_nao_publicar: 'Protegido (quarentena — não publicar)',
 };
 
 function parseArgs(argv) {
@@ -436,6 +437,17 @@ async function generateBookPdf(folderName, { updateMeta = false } = {}) {
   const bookDir = path.join(ACERVO_DIR, folderName);
   const metaPath = path.join(bookDir, 'meta.json');
   const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
+
+  if (
+    meta.status_dp === 'protegido_nao_publicar' ||
+    meta.publicacao_publica === false ||
+    meta.exibir_no_catalogo === false
+  ) {
+    console.log(
+      `[Bloqueado — quarentena] ${folderName} possui publicação pública bloqueada; nenhum PDF será gerado em public/downloads/.`
+    );
+    return;
+  }
 
   const capitulosDir = path.join(bookDir, 'capitulos');
   const chapterFiles = fs

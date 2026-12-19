@@ -12,7 +12,12 @@ function escapeXml(value: string): string {
 }
 
 export const GET: APIRoute = () => {
-  const books = getAllBooks();
+  const books = getAllBooks().filter(
+    (book) =>
+      book.meta.indexar_seo !== false &&
+      book.meta.publicacao_publica !== false &&
+      book.meta.status_dp !== 'protegido_nao_publicar'
+  );
   const today = new Date().toISOString().split('T')[0];
 
   const urls: Array<{ loc: string; lastmod: string; priority: string }> = [
