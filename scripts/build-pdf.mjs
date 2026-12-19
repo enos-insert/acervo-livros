@@ -450,13 +450,23 @@ async function generateBookPdf(folderName, { updateMeta = false } = {}) {
   }
 
   const capitulosDir = path.join(bookDir, 'capitulos');
+  if (!fs.existsSync(capitulosDir) || !fs.statSync(capitulosDir).isDirectory()) {
+    console.log(
+      `[Ignorado — edição PDF pronta] ${folderName} não possui capitulos/*.md para gerar PDF automaticamente.`
+    );
+    return;
+  }
+
   const chapterFiles = fs
     .readdirSync(capitulosDir)
     .filter((f) => f.toLowerCase().endsWith('.md'))
     .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
 
   if (chapterFiles.length === 0) {
-    throw new Error(`Nenhum capítulo .md encontrado em acervo/${folderName}/capitulos/`);
+    console.log(
+      `[Ignorado — edição PDF pronta] ${folderName} não possui arquivos .md em capitulos/.`
+    );
+    return;
   }
 
   const isExternal = meta.pdf?.modo === 'externo';

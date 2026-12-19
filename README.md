@@ -57,20 +57,32 @@ npm run build
 
 ---
 
-## PDFs acima de 25 MiB (Cloudflare R2 / URLs externas)
+## PDFs duplos (Tradução + Original) e arquivos acima de 25 MiB (Cloudflare R2)
 
-O Cloudflare Pages possui limite de **25 MiB por arquivo estático**. Se um PDF ultrapassar esse tamanho (o script `validate-acervo.mjs` bloqueia arquivos locais > 25 MiB automaticamente):
+Cada obra pública pode oferecer tanto o **PDF traduzido (PT-BR)** quanto o **PDF fac-símile original** através do bloco `downloads` em `meta.json`:
 
-1. No `meta.json` do livro, configure `pdf.modo` como `"externo"` e informe a URL pública do arquivo no **Cloudflare R2** (ou outro storage):
-   ```json
-   "pdf": {
-     "modo": "externo",
-     "url": "https://downloads.seu-dominio.com/exemplo-obra.pdf",
-     "tamanho_mb": 34.8
-   }
-   ```
-2. Rode `npm run build:pdf -- --slug=<slug> --update-meta`. Como o modo é `"externo"`, o script salva o arquivo em `dist-pdfs/<slug>.pdf` (fora de `public/downloads/`) para evitar exceder o limite do Pages.
-3. Faça upload do arquivo de `dist-pdfs/<slug>.pdf` para o seu bucket no **Cloudflare R2** com domínio público (ou custom domain) e publique o commit normalmente.
+```json
+"downloads": {
+  "traduzido": {
+    "disponivel": true,
+    "url": "/downloads/<slug>-pt.pdf",
+    "tamanho_mb": 2.55,
+    "versao": "v1.0"
+  },
+  "original": {
+    "disponivel": true,
+    "url": "/downloads/<slug>-fr-1922.pdf",
+    "tamanho_mb": 18.54,
+    "fonte": "1.ª ed. (1922) — Domínio Público"
+  }
+}
+```
+
+O Cloudflare Pages possui limite de **25 MiB por arquivo estático**. O script `scripts/validate-acervo.mjs` verifica automaticamente cada arquivo local em `public/downloads/` e bloqueia o build se qualquer arquivo ultrapassar 25 MiB:
+
+1. **Arquivos `<= 25 MiB`:** copie para `public/downloads/` usando o nome canônico (sem duplicatas `_2` / `_3`) e aponte `url` para `/downloads/<arquivo>.pdf`.
+2. **Arquivos `> 25 MiB`:** **não** faça commit do arquivo em `public/downloads/`. Hospede o PDF no **Cloudflare R2** (ou link direto do Internet Archive) e informe a URL `https://...` diretamente em `downloads.traduzido.url` / `downloads.original.url` (ou em `pdf.url` com `"modo": "externo"`).
+3. Quando gerar PDFs via `npm run build:pdf -- --slug=<slug> --update-meta` em modo `"externo"`, o arquivo é salvo em `dist-pdfs/<slug>.pdf` (fora de `public/downloads/`) pronto para upload no R2.
 
 ---
 

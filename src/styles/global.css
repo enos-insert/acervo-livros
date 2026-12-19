@@ -393,6 +393,33 @@ main {
   color: var(--text);
 }
 
+.btn-sm {
+  padding: 0.44rem 0.78rem;
+  font-size: 0.81rem;
+  border-radius: 7px;
+}
+
+.book-card-downloads {
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.book-card-download-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.book-card-download-note {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
 /* Hero & Editorial Sections */
 .hero {
   padding-bottom: 2rem;
@@ -845,6 +872,16 @@ main {
 .pdf-meta-info {
   font-size: 0.84rem;
   color: var(--text-muted);
+  margin: 0;
+}
+
+.pdf-box-footnotes {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
 }
 
 /* Chapter list */

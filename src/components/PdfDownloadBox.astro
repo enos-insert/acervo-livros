@@ -1,5 +1,5 @@
 ---
-import type { BookMeta } from '../lib/acervo';
+import { getBookDownloads, type BookMeta } from '../lib/acervo';
 import { STATUS_DP_META } from '../lib/site';
 
 interface Props {
@@ -8,42 +8,92 @@ interface Props {
 
 const { meta } = Astro.props;
 const statusInfo = STATUS_DP_META[meta.status_dp] ?? STATUS_DP_META.em_verificacao;
-const isExternal = meta.pdf.modo === 'externo';
-const formattedSize = `${meta.pdf.tamanho_mb.toFixed(1).replace('.', ',')} MB`;
+const { traduzido, original } = getBookDownloads(meta);
+
+function formatMb(mb: number): string {
+  return `${mb.toFixed(2).replace('.', ',')} MB`;
+}
+
+function getFileNameFromUrl(url: string, fallback: string): string {
+  const clean = url.split('?')[0].split('#')[0];
+  const segment = clean.split('/').filter(Boolean).pop();
+  return segment || fallback;
+}
+
+const versaoLabel =
+  meta.versao_traducao ||
+  (traduzido?.versao
+    ? `${traduzido.versao} — tradução ${meta.traducao_ia_revisada ? 'assistida por IA e revisada' : 'assistida por IA (em revisão)'}`
+    : meta.traducao_ia_revisada
+      ? 'Tradução assistida por IA e revisada'
+      : 'Tradução assistida por IA (em revisão)');
 ---
 
-<section class="pdf-box" aria-labelledby="titulo-download-pdf">
+<section class="pdf-box" id="download-pdf" aria-labelledby="titulo-download-pdf">
   <div class="pdf-box-header">
     <div>
       <h2 id="titulo-download-pdf">Download gratuito em PDF</h2>
       <p style="margin: 0; font-size: 0.92rem; color: var(--text-muted);">
-        Edição gratuita de estudo com capa de gratuidade e rodapé com URL canônica.
+        Edição gratuita de estudo em domínio público{original ? ' com texto traduzido (PT-BR) e fac-símile original para consulta paralela' : ''}.
       </p>
     </div>
-    <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.label}</span>
+    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+      <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.label}</span>
+      {traduzido?.versao && <span class="badge badge-accent">Tradução {traduzido.versao}</span>}
+    </div>
   </div>
 
   <p class="pdf-box-notice">
-    <strong>Este arquivo é 100% gratuito.</strong> Se alguém cobrou por este PDF, você foi cobrado
-    indevidamente por um material aberto em domínio público. Tradução
-    {meta.traducao_ia_revisada ? ' assistida por IA e revisada' : ' assistida por IA (em revisão)'},
-    sem caráter de edição comercial oficial.
+    <strong>Estes arquivos são 100% gratuitos.</strong> Se alguém cobrou por este PDF, você foi
+    cobrado indevidamente por um material aberto em domínio público.{' '}
+    <strong>Status da tradução:</strong> {versaoLabel}. Não constitui edição comercial oficial nem
+    substitui consulta a edições críticas impressas.
   </p>
 
   <div class="pdf-box-actions">
-    <a
-      class="btn btn-primary"
-      href={meta.pdf.url}
-      download={!isExternal ? `${meta.slug}.pdf` : undefined}
-      target={isExternal ? '_blank' : undefined}
-      rel={isExternal ? 'noopener noreferrer' : undefined}
-    >
-      Baixar PDF gratuito ({formattedSize})
-    </a>
+    {traduzido && (
+      <a
+        class="btn btn-primary"
+        href={traduzido.url}
+        download={!traduzido.isExternal ? getFileNameFromUrl(traduzido.url, `${meta.slug}-pt.pdf`) : undefined}
+        target={traduzido.isExternal ? '_blank' : undefined}
+        rel={traduzido.isExternal ? 'noopener noreferrer' : undefined}
+      >
+        Baixar Tradução PT-BR ({formatMb(traduzido.tamanhoMb)})
+      </a>
+    )}
 
-    <span class="pdf-meta-info">
-      Modo: {isExternal ? 'Hospedagem externa (ex.: Cloudflare R2)' : 'Hospedagem local'} ·
-      Tamanho: {formattedSize}
-    </span>
+    {original && (
+      <a
+        class="btn btn-secondary"
+        href={original.url}
+        download={!original.isExternal ? getFileNameFromUrl(original.url, `${meta.slug}-original.pdf`) : undefined}
+        target={original.isExternal ? '_blank' : undefined}
+        rel={original.isExternal ? 'noopener noreferrer' : undefined}
+      >
+        Baixar Original {meta.idioma_original} ({formatMb(original.tamanhoMb)})
+      </a>
+    )}
+  </div>
+
+  <div class="pdf-box-footnotes">
+    {traduzido && (
+      <p class="pdf-meta-info">
+        <strong>Tradução PT-BR{traduzido.versao ? ` (${traduzido.versao})` : ''}:</strong>{' '}
+        {traduzido.isExternal ? 'Hospedagem externa (R2/CDN)' : 'Hospedagem local'} ·{' '}
+        {formatMb(traduzido.tamanhoMb)}
+      </p>
+    )}
+
+    {original && (
+      <p class="pdf-meta-info">
+        <strong>Original ({meta.idioma_original}):</strong>{' '}
+        {original.fonte || 'Edição original em domínio público'} ·{' '}
+        {original.isExternal ? 'Hospedagem externa' : 'Hospedagem local'} ·{' '}
+        {formatMb(original.tamanhoMb)}.{' '}
+        <em>Nota sobre a digitalização:</em> fac-símile histórico de biblioteca — pode conter marcas
+        de papel, desgaste tipográfico ou ruídos de escaneamento no miolo.
+      </p>
+    )}
   </div>
 </section>

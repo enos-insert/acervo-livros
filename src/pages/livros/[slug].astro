@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BookCover from '../../components/BookCover.astro';
 import PdfDownloadBox from '../../components/PdfDownloadBox.astro';
-import { getAllBooks, type BookData } from '../../lib/acervo';
+import { getAllBooks, getBookDownloads, type BookData } from '../../lib/acervo';
 import {
   SITE_NAME,
   STATUS_DP_META,
@@ -30,9 +30,32 @@ const canonicalUrl = buildCanonicalUrl(canonicalPath);
 const firstChapterUrl =
   chapters.length > 0 ? `/livros/${meta.slug}/${chapters[0].capSlug}/` : null;
 
-const pdfUrlAbsolute = meta.pdf.url.startsWith('http')
-  ? meta.pdf.url
-  : buildCanonicalUrl(meta.pdf.url);
+const { traduzido, original } = getBookDownloads(meta);
+
+const toAbsoluteUrl = (url: string) =>
+  url.startsWith('http') ? url : buildCanonicalUrl(url);
+
+const encodings = [];
+if (traduzido) {
+  encodings.push({
+    '@type': 'MediaObject',
+    name: `${meta.titulo_pt} — Tradução PT-BR${traduzido.versao ? ` (${traduzido.versao})` : ''}`,
+    inLanguage: 'pt-BR',
+    encodingFormat: 'application/pdf',
+    contentUrl: toAbsoluteUrl(traduzido.url),
+    contentSize: `${traduzido.tamanhoMb} MB`,
+  });
+}
+if (original) {
+  encodings.push({
+    '@type': 'MediaObject',
+    name: `${meta.titulo_original} — Original (${meta.idioma_original})`,
+    inLanguage: meta.idioma_original,
+    encodingFormat: 'application/pdf',
+    contentUrl: toAbsoluteUrl(original.url),
+    contentSize: `${original.tamanhoMb} MB`,
+  });
+}
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -61,19 +84,22 @@ const jsonLd = {
     inLanguage: meta.idioma_original,
     sameAs: meta.fonte_original_url,
   },
-  encoding: {
-    '@type': 'MediaObject',
-    encodingFormat: 'application/pdf',
-    contentUrl: pdfUrlAbsolute,
-    contentSize: `${meta.pdf.tamanho_mb} MB`,
-  },
-  hasPart: chapters.map((cap) => ({
-    '@type': 'Chapter',
-    position: cap.order,
-    name: cap.title,
-    url: buildCanonicalUrl(`/livros/${meta.slug}/${cap.capSlug}/`),
-    isAccessibleForFree: true,
-  })),
+  ...(encodings.length === 1
+    ? { encoding: encodings[0] }
+    : encodings.length > 1
+      ? { encoding: encodings }
+      : {}),
+  ...(chapters.length > 0
+    ? {
+        hasPart: chapters.map((cap) => ({
+          '@type': 'Chapter',
+          position: cap.order,
+          name: cap.title,
+          url: buildCanonicalUrl(`/livros/${meta.slug}/${cap.capSlug}/`),
+          isAccessibleForFree: true,
+        })),
+      }
+    : {}),
 };
 ---
 
@@ -109,14 +135,20 @@ const jsonLd = {
           </p>
 
           <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.35rem;">
-            {firstChapterUrl && (
+            {firstChapterUrl ? (
               <a class="btn btn-primary" href={firstChapterUrl}>
                 Começar leitura online
               </a>
+            ) : (
+              <a class="btn btn-primary" href="#download-pdf">
+                Baixar PDFs gratuitos
+              </a>
             )}
-            <a class="btn btn-secondary" href="#indice-capitulos">
-              Ver índice ({chapters.length} {chapters.length === 1 ? 'capítulo' : 'capítulos'})
-            </a>
+            {chapters.length > 0 && (
+              <a class="btn btn-secondary" href="#indice-capitulos">
+                Ver índice ({chapters.length} {chapters.length === 1 ? 'capítulo' : 'capítulos'})
+              </a>
+            )}
             {glossaryHtml && (
               <a class="btn btn-secondary" href="#glossario">
                 Glossário da obra
@@ -157,15 +189,27 @@ const jsonLd = {
         <div class="meta-item">
           <dt>Tradução de estudo</dt>
           <dd>
-            {meta.traducao_ia_revisada
-              ? 'Assistida por IA e revisada'
-              : 'Assistida por IA (revisão em andamento)'}
+            {meta.versao_traducao ||
+              (meta.traducao_ia_revisada
+                ? 'Assistida por IA e revisada'
+                : 'Assistida por IA (revisão em andamento)')}
           </dd>
         </div>
-        <div class="meta-item">
-          <dt>Tempo estimado de leitura</dt>
-          <dd>~{totalReadingMinutes} min</dd>
-        </div>
+        {chapters.length > 0 ? (
+          <div class="meta-item">
+            <dt>Tempo estimado de leitura</dt>
+            <dd>~{totalReadingMinutes} min</dd>
+          </div>
+        ) : (
+          <div class="meta-item">
+            <dt>Edição disponível</dt>
+            <dd>
+              {traduzido && original
+                ? `PDF Tradução PT-BR + Original (${meta.idioma_original})`
+                : 'Edição integral em PDF'}
+            </dd>
+          </div>
+        )}
         <div class="meta-item">
           <dt>Fonte original em DP</dt>
           <dd>
@@ -179,19 +223,21 @@ const jsonLd = {
 
     <PdfDownloadBox meta={meta} />
 
-    <section id="indice-capitulos" style="margin-top: 2.25rem;">
-      <h2 style="font-family: var(--font-serif); font-size: 1.55rem;">Índice de leitura</h2>
-      <ol class="chapter-list">
-        {chapters.map((chapter) => (
-          <li>
-            <a href={`/livros/${meta.slug}/${chapter.capSlug}/`}>
-              <span>{chapter.title}</span>
-              <span class="chapter-reading-time">~{chapter.readingMinutes} min</span>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </section>
+    {chapters.length > 0 && (
+      <section id="indice-capitulos" style="margin-top: 2.25rem;">
+        <h2 style="font-family: var(--font-serif); font-size: 1.55rem;">Índice de leitura</h2>
+        <ol class="chapter-list">
+          {chapters.map((chapter) => (
+            <li>
+              <a href={`/livros/${meta.slug}/${chapter.capSlug}/`}>
+                <span>{chapter.title}</span>
+                <span class="chapter-reading-time">~{chapter.readingMinutes} min</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
 
     {glossaryHtml && (
       <section

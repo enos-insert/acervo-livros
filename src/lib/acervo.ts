@@ -13,7 +13,9 @@ export interface BookDownloadEntry {
   disponivel: boolean;
   url: string;
   tamanho_mb: number;
+  arquivo_origem?: string;
   fonte?: string;
+  versao?: string;
 }
 
 export interface BookMeta {
@@ -29,7 +31,8 @@ export interface BookMeta {
   mencao_origem: string;
   resumo: string;
   traducao_ia_revisada: boolean;
-  pdf: BookPdfMeta;
+  versao_traducao?: string;
+  pdf?: BookPdfMeta;
   publicacao_publica?: boolean;
   exibir_no_catalogo?: boolean;
   indexar_seo?: boolean;
@@ -37,6 +40,51 @@ export interface BookMeta {
     traduzido?: BookDownloadEntry;
     original?: BookDownloadEntry;
   };
+}
+
+export interface ResolvedDownload {
+  url: string;
+  tamanhoMb: number;
+  isExternal: boolean;
+  fonte?: string;
+  versao?: string;
+  arquivoOrigem?: string;
+}
+
+export interface ResolvedBookDownloads {
+  traduzido: ResolvedDownload | null;
+  original: ResolvedDownload | null;
+}
+
+/**
+ * Normaliza os PDFs públicos disponíveis a partir de meta.downloads (preferencial)
+ * e faz fallback para meta.pdf quando o livro usa o formato simples.
+ */
+export function getBookDownloads(meta: BookMeta): ResolvedBookDownloads {
+  const toResolved = (entry?: BookDownloadEntry | null): ResolvedDownload | null => {
+    if (!entry || !entry.disponivel || !entry.url) return null;
+    return {
+      url: entry.url,
+      tamanhoMb: Number(entry.tamanho_mb) || 0,
+      isExternal: /^https?:\/\//i.test(entry.url),
+      fonte: entry.fonte,
+      versao: entry.versao,
+      arquivoOrigem: entry.arquivo_origem,
+    };
+  };
+
+  let traduzido = toResolved(meta.downloads?.traduzido);
+  const original = toResolved(meta.downloads?.original);
+
+  if (!traduzido && meta.pdf?.url) {
+    traduzido = {
+      url: meta.pdf.url,
+      tamanhoMb: Number(meta.pdf.tamanho_mb) || 0,
+      isExternal: meta.pdf.modo === 'externo' || /^https?:\/\//i.test(meta.pdf.url),
+    };
+  }
+
+  return { traduzido, original };
 }
 
 /**
@@ -348,7 +396,11 @@ function loadBookFromFolder(folderName: string): BookData | null {
     return null;
   }
 
-  if (!fs.existsSync(capitulosDir)) {
+  const hasCapitulosDir = fs.existsSync(capitulosDir) && fs.statSync(capitulosDir).isDirectory();
+  const resolvedDownloads = getBookDownloads(meta);
+  const hasAnyDownload = Boolean(resolvedDownloads.traduzido || resolvedDownloads.original);
+
+  if (!hasCapitulosDir && !hasAnyDownload) {
     return null;
   }
 
@@ -370,10 +422,12 @@ function loadBookFromFolder(folderName: string): BookData | null {
     }
   }
 
-  const chapterFiles = fs
-    .readdirSync(capitulosDir)
-    .filter((file) => file.toLowerCase().endsWith('.md'))
-    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const chapterFiles = hasCapitulosDir
+    ? fs
+        .readdirSync(capitulosDir)
+        .filter((file) => file.toLowerCase().endsWith('.md'))
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
+    : [];
 
   const chapters: ChapterData[] = chapterFiles.map((fileName, index) => {
     const filePath = path.join(capitulosDir, fileName);

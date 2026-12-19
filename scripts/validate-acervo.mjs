@@ -71,7 +71,7 @@ function pointsToPublicPath(urlValue) {
   );
 }
 
-function validateDownloadEntry(folderName, key, entry) {
+function validateDownloadEntry(folderName, key, entry, { isQuarantined = false, isTemplate = false } = {}) {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
     addError(folderName, `Campo "downloads.${key}" deve ser um objeto { disponivel, url, tamanho_mb }.`);
     return;
@@ -83,11 +83,40 @@ function validateDownloadEntry(folderName, key, entry) {
 
   if (!isNonEmptyString(entry.url)) {
     addError(folderName, `Campo "downloads.${key}.url" é obrigatório.`);
-  } else if (pointsToPublicPath(entry.url)) {
-    addError(
-      folderName,
-      `BLOQUEIO DE QUARENTENA: "downloads.${key}.url" ("${entry.url}") aponta para área pública (public/ ou /downloads/). Use acervo/<slug>/arquivos/ ou bucket privado no R2.`
-    );
+  } else if (isQuarantined) {
+    if (pointsToPublicPath(entry.url)) {
+      addError(
+        folderName,
+        `BLOQUEIO DE QUARENTENA: "downloads.${key}.url" ("${entry.url}") aponta para área pública (public/ ou /downloads/). Use acervo/<slug>/arquivos/ ou bucket privado no R2.`
+      );
+    }
+  } else if (entry.disponivel) {
+    const isExternal = isValidHttpUrl(entry.url);
+    const isLocalRoot = entry.url.startsWith('/');
+    if (!isExternal && !isLocalRoot) {
+      addError(
+        folderName,
+        `Para obra pública, "downloads.${key}.url" deve começar com "/" (local em public/) ou ser uma URL completa http(s):// (encontrado "${entry.url}").`
+      );
+    }
+
+    if (isLocalRoot && !isTemplate) {
+      const localPdfPath = path.join(ROOT_DIR, 'public', entry.url.replace(/^\/+/, ''));
+      if (!fs.existsSync(localPdfPath)) {
+        addWarning(
+          folderName,
+          `PDF local referenciado em "downloads.${key}.url" ("${entry.url}") ainda não existe em public/.`
+        );
+      } else {
+        const sizeMb = fs.statSync(localPdfPath).size / (1024 * 1024);
+        if (sizeMb > CLOUDFLARE_PAGES_MAX_MB) {
+          addError(
+            folderName,
+            `Arquivo "${localPdfPath}" possui ${sizeMb.toFixed(2)} MiB e excede o limite de ${CLOUDFLARE_PAGES_MAX_MB} MiB do Cloudflare Pages. Remova de public/downloads/ e use URL externa/R2.`
+          );
+        }
+      }
+    }
   }
 
   if (
@@ -98,6 +127,11 @@ function validateDownloadEntry(folderName, key, entry) {
     addError(
       folderName,
       `Campo "downloads.${key}.tamanho_mb" deve ser um número finito maior ou igual a 0.`
+    );
+  } else if (!isQuarantined && entry.disponivel && isNonEmptyString(entry.url) && entry.url.startsWith('/') && entry.tamanho_mb > CLOUDFLARE_PAGES_MAX_MB) {
+    addError(
+      folderName,
+      `PDF local em "downloads.${key}" com ${entry.tamanho_mb} MiB excede o limite de ${CLOUDFLARE_PAGES_MAX_MB} MiB do Cloudflare Pages. Hospede em R2/externo.`
     );
   }
 }
@@ -302,6 +336,8 @@ function validateBookFolder(folderName, { isTemplate = false } = {}) {
   }
 
   // 6. Bloco PDF / Downloads
+  let hasPublicDownload = false;
+
   if (isQuarantined) {
     if (meta.pdf && pointsToPublicPath(meta.pdf.url)) {
       addError(
@@ -315,70 +351,121 @@ function validateBookFolder(folderName, { isTemplate = false } = {}) {
         addError(folderName, 'Campo "downloads" deve ser um objeto { traduzido, original }.');
       } else {
         if (meta.downloads.traduzido !== undefined) {
-          validateDownloadEntry(folderName, 'traduzido', meta.downloads.traduzido);
+          validateDownloadEntry(folderName, 'traduzido', meta.downloads.traduzido, {
+            isQuarantined: true,
+            isTemplate,
+          });
         }
         if (meta.downloads.original !== undefined) {
-          validateDownloadEntry(folderName, 'original', meta.downloads.original);
+          validateDownloadEntry(folderName, 'original', meta.downloads.original, {
+            isQuarantined: true,
+            isTemplate,
+          });
         }
       }
     }
-  } else if (!meta.pdf || typeof meta.pdf !== 'object' || Array.isArray(meta.pdf)) {
-    addError(folderName, 'Campo "pdf" é obrigatório e deve ser um objeto { modo, url, tamanho_mb }.');
   } else {
-    if (!VALID_PDF_MODES.has(meta.pdf.modo)) {
+    const hasDownloadsBlock =
+      meta.downloads !== undefined &&
+      meta.downloads !== null &&
+      typeof meta.downloads === 'object' &&
+      !Array.isArray(meta.downloads);
+    const hasPdfBlock =
+      meta.pdf !== undefined &&
+      meta.pdf !== null &&
+      typeof meta.pdf === 'object' &&
+      !Array.isArray(meta.pdf);
+
+    if (!hasDownloadsBlock && !hasPdfBlock) {
       addError(
         folderName,
-        `Campo "pdf.modo" inválido ("${meta.pdf.modo}"). Use "local" ou "externo".`
+        'Obra pública exige bloco "downloads" ({ traduzido, original }) ou bloco "pdf" ({ modo, url, tamanho_mb }).'
       );
     }
 
-    if (!isNonEmptyString(meta.pdf.url)) {
-      addError(folderName, 'Campo "pdf.url" é obrigatório.');
-    } else if (meta.pdf.modo === 'externo' && !isValidHttpUrl(meta.pdf.url)) {
-      addError(
-        folderName,
-        `Para pdf.modo="externo", "pdf.url" deve ser uma URL completa http(s):// (encontrado "${meta.pdf.url}").`
-      );
-    } else if (meta.pdf.modo === 'local' && !meta.pdf.url.startsWith('/')) {
-      addError(
-        folderName,
-        `Para pdf.modo="local", "pdf.url" deve ser um caminho relativo à raiz começando com "/" (ex.: "/downloads/${meta.slug}.pdf").`
-      );
+    if (meta.downloads !== undefined) {
+      if (!hasDownloadsBlock) {
+        addError(folderName, 'Campo "downloads" deve ser um objeto { traduzido, original }.');
+      } else {
+        if (meta.downloads.traduzido !== undefined) {
+          validateDownloadEntry(folderName, 'traduzido', meta.downloads.traduzido, {
+            isQuarantined: false,
+            isTemplate,
+          });
+          if (meta.downloads.traduzido?.disponivel && isNonEmptyString(meta.downloads.traduzido?.url)) {
+            hasPublicDownload = true;
+          }
+        }
+        if (meta.downloads.original !== undefined) {
+          validateDownloadEntry(folderName, 'original', meta.downloads.original, {
+            isQuarantined: false,
+            isTemplate,
+          });
+          if (meta.downloads.original?.disponivel && isNonEmptyString(meta.downloads.original?.url)) {
+            hasPublicDownload = true;
+          }
+        }
+      }
     }
 
-    if (typeof meta.pdf.tamanho_mb !== 'number' || !Number.isFinite(meta.pdf.tamanho_mb) || meta.pdf.tamanho_mb < 0) {
-      addError(folderName, 'Campo "pdf.tamanho_mb" deve ser um número finito maior ou igual a 0.');
-    } else if (meta.pdf.modo === 'local' && meta.pdf.tamanho_mb > CLOUDFLARE_PAGES_MAX_MB) {
-      addError(
-        folderName,
-        `PDF local com ${meta.pdf.tamanho_mb} MB excede o limite de ${CLOUDFLARE_PAGES_MAX_MB} MiB do Cloudflare Pages. Hospede o arquivo no Cloudflare R2 e use pdf.modo="externo".`
-      );
-    }
-
-    if (!isTemplate && meta.pdf.modo === 'local' && isNonEmptyString(meta.pdf.url)) {
-      const localPdfPath = path.join(ROOT_DIR, 'public', meta.pdf.url.replace(/^\/+/, ''));
-      if (!fs.existsSync(localPdfPath)) {
-        addWarning(
+    if (hasPdfBlock) {
+      if (!VALID_PDF_MODES.has(meta.pdf.modo)) {
+        addError(
           folderName,
-          `PDF local referenciado em "${meta.pdf.url}" ainda não existe em public/. Execute "npm run build:pdf" antes de publicar.`
+          `Campo "pdf.modo" inválido ("${meta.pdf.modo}"). Use "local" ou "externo".`
+        );
+      }
+
+      if (!isNonEmptyString(meta.pdf.url)) {
+        addError(folderName, 'Campo "pdf.url" é obrigatório.');
+      } else if (meta.pdf.modo === 'externo' && !isValidHttpUrl(meta.pdf.url)) {
+        addError(
+          folderName,
+          `Para pdf.modo="externo", "pdf.url" deve ser uma URL completa http(s):// (encontrado "${meta.pdf.url}").`
+        );
+      } else if (meta.pdf.modo === 'local' && !meta.pdf.url.startsWith('/')) {
+        addError(
+          folderName,
+          `Para pdf.modo="local", "pdf.url" deve ser um caminho relativo à raiz começando com "/" (ex.: "/downloads/${meta.slug}.pdf").`
         );
       } else {
-        const sizeMb = fs.statSync(localPdfPath).size / (1024 * 1024);
-        if (sizeMb > CLOUDFLARE_PAGES_MAX_MB) {
-          addError(
+        hasPublicDownload = true;
+      }
+
+      if (typeof meta.pdf.tamanho_mb !== 'number' || !Number.isFinite(meta.pdf.tamanho_mb) || meta.pdf.tamanho_mb < 0) {
+        addError(folderName, 'Campo "pdf.tamanho_mb" deve ser um número finito maior ou igual a 0.');
+      } else if (meta.pdf.modo === 'local' && meta.pdf.tamanho_mb > CLOUDFLARE_PAGES_MAX_MB) {
+        addError(
+          folderName,
+          `PDF local com ${meta.pdf.tamanho_mb} MB excede o limite de ${CLOUDFLARE_PAGES_MAX_MB} MiB do Cloudflare Pages. Hospede o arquivo no Cloudflare R2 e use pdf.modo="externo".`
+        );
+      }
+
+      if (!isTemplate && meta.pdf.modo === 'local' && isNonEmptyString(meta.pdf.url)) {
+        const localPdfPath = path.join(ROOT_DIR, 'public', meta.pdf.url.replace(/^\/+/, ''));
+        if (!fs.existsSync(localPdfPath)) {
+          addWarning(
             folderName,
-            `Arquivo "${localPdfPath}" possui ${sizeMb.toFixed(2)} MiB e excede o limite de ${CLOUDFLARE_PAGES_MAX_MB} MiB do Cloudflare Pages.`
+            `PDF local referenciado em "${meta.pdf.url}" ainda não existe em public/. Execute "npm run build:pdf" antes de publicar.`
           );
+        } else {
+          const sizeMb = fs.statSync(localPdfPath).size / (1024 * 1024);
+          if (sizeMb > CLOUDFLARE_PAGES_MAX_MB) {
+            addError(
+              folderName,
+              `Arquivo "${localPdfPath}" possui ${sizeMb.toFixed(2)} MiB e excede o limite de ${CLOUDFLARE_PAGES_MAX_MB} MiB do Cloudflare Pages.`
+            );
+          }
         }
       }
     }
   }
 
-  // 7. Capítulos em Markdown (obrigatórios para obras públicas; opcionais e sem renderização pública em quarentena)
+  // 7. Capítulos em Markdown (obrigatórios para obras sem PDF pronto; opcionais para edições integrais em PDF ou em quarentena)
   const capitulosDir = path.join(bookDir, 'capitulos');
   if (!fs.existsSync(capitulosDir) || !fs.statSync(capitulosDir).isDirectory()) {
-    if (!isQuarantined) {
-      addError(folderName, 'Pasta obrigatória "capitulos/" não encontrada.');
+    if (!isQuarantined && !hasPublicDownload) {
+      addError(folderName, 'Pasta obrigatória "capitulos/" não encontrada (e nenhum PDF disponível em meta.json).');
     }
   } else {
     const mdFiles = fs
@@ -386,7 +473,7 @@ function validateBookFolder(folderName, { isTemplate = false } = {}) {
       .filter((file) => file.toLowerCase().endsWith('.md'))
       .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
 
-    if (!isQuarantined && mdFiles.length === 0) {
+    if (!isQuarantined && !hasPublicDownload && mdFiles.length === 0) {
       addError(folderName, 'A pasta "capitulos/" precisa conter ao menos um arquivo .md.');
     }
 
