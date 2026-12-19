@@ -50,7 +50,7 @@ const jsonLd = {
               class="glossary-card"
               id={entry.id}
               data-glossary-item
-              data-search={`${entry.term} ${entry.bookTitle} ${entry.bookAuthor}`.toLowerCase()}
+              data-search={`${entry.term} ${entry.definitionText} ${entry.bookTitle} ${entry.bookAuthor}`.toLowerCase()}
             >
               <h2>{entry.term}</h2>
               <div set:html={entry.html} />
@@ -83,10 +83,18 @@ const jsonLd = {
       const items = Array.from(document.querySelectorAll('[data-glossary-item]'));
       if (!input || items.length === 0) return;
 
+      function normalize(str) {
+        return String(str || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase();
+      }
+
       input.addEventListener('input', () => {
-        const q = input.value.trim().toLowerCase();
+        const q = normalize(input.value).trim();
         for (const item of items) {
-          const match = !q || (item.dataset.search || '').includes(q);
+          const hay = normalize(item.dataset.search || '');
+          const match = !q || hay.includes(q);
           item.style.display = match ? '' : 'none';
         }
       });
