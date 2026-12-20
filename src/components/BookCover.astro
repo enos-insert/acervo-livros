@@ -13,45 +13,60 @@ interface Props {
   href?: string;
 }
 
+interface BindingPalette {
+  from: string;
+  to: string;
+  foil: string;
+  pattern: 'rosette' | 'diamond' | 'lines';
+}
+
 const { meta, size = 'sm', href } = Astro.props;
 
-const PUBLIC_DIR = path.join(process.cwd(), 'public');
-const COVER_EXTENSIONS = ['.webp', '.jpg', '.jpeg', '.png'];
+const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
+const COVER_EXTENSIONS = ['.avif', '.webp', '.jpg', '.jpeg', '.png'] as const;
+
+function isExistingPublicFile(publicRelativePath: string): boolean {
+  const cleanRel = publicRelativePath.split(/[?#]/)[0].replace(/^\/+/, '');
+  if (!cleanRel) return false;
+  const resolved = path.resolve(PUBLIC_DIR, cleanRel);
+  if (!resolved.startsWith(PUBLIC_DIR + path.sep)) return false;
+  try {
+    return fs.existsSync(resolved) && fs.statSync(resolved).isFile();
+  } catch {
+    return false;
+  }
+}
 
 function resolveCoverImage(slug: string, explicitCapa?: string): string | null {
   const trimmed = explicitCapa?.trim();
   if (trimmed) {
     if (/^https?:\/\//i.test(trimmed)) return trimmed;
     if (trimmed.startsWith('/')) {
-      const diskPath = path.join(PUBLIC_DIR, trimmed.replace(/^\/+/, ''));
-      if (fs.existsSync(diskPath) && fs.statSync(diskPath).isFile()) {
-        return trimmed;
-      }
-      return null;
+      return isExistingPublicFile(trimmed) ? trimmed : null;
     }
   }
 
   for (const ext of COVER_EXTENSIONS) {
-    const diskPath = path.join(PUBLIC_DIR, 'capas', `${slug}${ext}`);
-    if (fs.existsSync(diskPath) && fs.statSync(diskPath).isFile()) {
-      return `/capas/${slug}${ext}`;
+    const candidate = `/capas/${slug}${ext}`;
+    if (isExistingPublicFile(candidate)) {
+      return candidate;
     }
   }
 
   return null;
 }
 
-function getBindingPalette(idioma: string, anoFalecimento?: number) {
+function getBindingPalette(idioma: string, anoFalecimento?: number): BindingPalette {
   const norm = idioma
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-  let base = {
+  let base: BindingPalette = {
     from: '#2b2430',
     to: '#17131b',
     foil: '#d9bc82',
-    pattern: 'lines' as 'rosette' | 'diamond' | 'lines',
+    pattern: 'lines',
   };
 
   if (norm.includes('frances')) {
@@ -104,35 +119,47 @@ const coverSrc = resolveCoverImage(meta.slug, meta.capa);
 const hasCoverImage = Boolean(coverSrc);
 const palette = getBindingPalette(meta.idioma_original, meta.ano_falecimento);
 const eraLabel = getEraShortLabel(meta.ano_falecimento);
+
 const coverStyle = hasCoverImage
   ? undefined
   : `--cover-from: ${palette.from}; --cover-to: ${palette.to}; --cover-foil: ${palette.foil};`;
+
 const classes = [
   'book-cover',
   size === 'lg' ? 'book-cover--lg' : '',
   hasCoverImage ? 'book-cover--photo' : 'book-cover--typographic',
+  href ? 'book-cover--interactive' : '',
 ]
   .filter(Boolean)
   .join(' ');
+
 const Tag = href ? 'a' : 'div';
+const containerRole = !href && !hasCoverImage ? 'img' : undefined;
+const containerAriaLabel = href
+  ? `Abrir ficha de ${meta.titulo_pt}`
+  : !hasCoverImage
+    ? `Capa tipográfica de ${meta.titulo_pt}, por ${meta.autor}`
+    : undefined;
 ---
 
 <Tag
   class={classes}
   style={coverStyle}
   href={href}
-  aria-label={href ? `Abrir ficha de ${meta.titulo_pt}` : `Capa de ${meta.titulo_pt}`}
+  role={containerRole}
+  aria-label={containerAriaLabel}
 >
   {hasCoverImage ? (
     <>
       <img
         class="book-cover-img"
         src={coverSrc!}
-        alt={`Capa original de ${meta.titulo_pt}`}
+        alt={href ? '' : `Capa original de ${meta.titulo_pt}`}
         loading={size === 'lg' ? 'eager' : 'lazy'}
         decoding="async"
       />
       <span class="book-cover-spine book-cover-spine--subtle" aria-hidden="true"></span>
+      <span class="book-cover-photo-frame" aria-hidden="true"></span>
     </>
   ) : (
     <>

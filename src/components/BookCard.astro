@@ -10,11 +10,14 @@ interface Props {
 const { book } = Astro.props;
 const { meta, chapters } = book;
 const statusInfo = STATUS_DP_META[meta.status_dp] ?? STATUS_DP_META.em_verificacao;
+const bookUrl = `/livros/${meta.slug}/`;
+const headingId = `book-title-${meta.slug}`;
 const firstChapterUrl =
   chapters.length > 0 ? `/livros/${meta.slug}/${chapters[0].capSlug}/` : null;
 const { traduzido, original } = getBookDownloads(meta);
 
-function formatMb(mb: number): string {
+function formatMb(mb: number): string | null {
+  if (!Number.isFinite(mb) || mb <= 0) return null;
   return `${mb.toFixed(2).replace('.', ',')} MB`;
 }
 
@@ -23,6 +26,12 @@ function getFileNameFromUrl(url: string, fallback: string): string {
   const segment = clean.split('/').filter(Boolean).pop();
   return segment || fallback;
 }
+
+const traduzidoSize = traduzido ? formatMb(traduzido.tamanhoMb) : null;
+const originalSize = original ? formatMb(original.tamanhoMb) : null;
+const translationStatusNote = meta.traducao_ia_revisada
+  ? 'assistida por IA e revisada'
+  : 'assistida por IA (em revisão)';
 
 const searchBlob = [
   meta.titulo_pt,
@@ -40,6 +49,7 @@ const searchBlob = [
 
 <article
   class="book-card"
+  aria-labelledby={headingId}
   data-book-card
   data-idioma={meta.idioma_original.toLowerCase()}
   data-status={meta.status_dp}
@@ -63,14 +73,16 @@ const searchBlob = [
   </header>
 
   <div class="book-card-top">
-    <BookCover meta={meta} size="sm" href={`/livros/${meta.slug}/`} />
+    <BookCover meta={meta} size="sm" href={bookUrl} />
 
     <div class="book-card-heading">
       <p class="book-provenance">{meta.mencao_origem}</p>
-      <h2>
-        <a href={`/livros/${meta.slug}/`}>{meta.titulo_pt}</a>
+      <h2 id={headingId}>
+        <a href={bookUrl}>{meta.titulo_pt}</a>
       </h2>
-      <p class="book-original">{meta.titulo_original}</p>
+      {meta.titulo_original && meta.titulo_original !== meta.titulo_pt && (
+        <p class="book-original">{meta.titulo_original}</p>
+      )}
       <p class="book-author">{meta.autor}</p>
       <p class="book-dates">
         <span>m. {formatYear(meta.ano_falecimento)}</span>
@@ -103,17 +115,26 @@ const searchBlob = [
             download={!traduzido.isExternal ? getFileNameFromUrl(traduzido.url, `${meta.slug}-pt.pdf`) : undefined}
             target={traduzido.isExternal ? '_blank' : undefined}
             rel={traduzido.isExternal ? 'noopener noreferrer' : undefined}
+            aria-label={`Baixar tradução PT-BR em PDF de ${meta.titulo_pt}${traduzidoSize ? ` (${traduzidoSize})` : ''}`}
           >
             <span class="pdf-link-card-main">
               <span class="pdf-link-card-label">
                 Tradução PT-BR
                 {traduzido.versao && <span class="pdf-edition-ver">{traduzido.versao}</span>}
               </span>
-              <span class="pdf-link-card-meta">Edição de estudo · {formatMb(traduzido.tamanhoMb)}</span>
+              <span class="pdf-link-card-meta">
+                Edição de estudo{traduzidoSize ? ` · ${traduzidoSize}` : ''}
+              </span>
             </span>
-            <svg class="pdf-link-card-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
-            </svg>
+            {traduzido.isExternal ? (
+              <svg class="pdf-link-card-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7M9 7h8v8" />
+              </svg>
+            ) : (
+              <svg class="pdf-link-card-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+              </svg>
+            )}
           </a>
         )}
 
@@ -124,26 +145,36 @@ const searchBlob = [
             download={!original.isExternal ? getFileNameFromUrl(original.url, `${meta.slug}-original.pdf`) : undefined}
             target={original.isExternal ? '_blank' : undefined}
             rel={original.isExternal ? 'noopener noreferrer' : undefined}
+            aria-label={`Baixar PDF original em ${meta.idioma_original} de ${meta.titulo_pt}${originalSize ? ` (${originalSize})` : ''}`}
           >
             <span class="pdf-link-card-main">
               <span class="pdf-link-card-label">
                 Original · {meta.idioma_original}
                 <span class="pdf-edition-ver">Fac-símile</span>
               </span>
-              <span class="pdf-link-card-meta">Fonte histórica · {formatMb(original.tamanhoMb)}</span>
+              <span class="pdf-link-card-meta">
+                Fonte histórica{originalSize ? ` · ${originalSize}` : ''}
+              </span>
             </span>
-            <svg class="pdf-link-card-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
-            </svg>
+            {original.isExternal ? (
+              <svg class="pdf-link-card-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7M9 7h8v8" />
+              </svg>
+            ) : (
+              <svg class="pdf-link-card-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+              </svg>
+            )}
           </a>
         )}
       </div>
 
-      {(traduzido?.versao || original?.fonte) && (
+      {(traduzido || original?.fonte) && (
         <p class="book-card-download-note">
-          {traduzido?.versao && (
+          {traduzido && (
             <span>
-              <strong>Tradução {traduzido.versao}:</strong> assistida por IA e revisada.{' '}
+              <strong>Tradução{traduzido.versao ? ` ${traduzido.versao}` : ''}:</strong>{' '}
+              {translationStatusNote}.{' '}
             </span>
           )}
           {original?.fonte && (
@@ -162,13 +193,15 @@ const searchBlob = [
         ? `${chapters.length} ${chapters.length === 1 ? 'capítulo' : 'capítulos'}`
         : 'Edição integral em PDF'}
       {traduzido && original
-        ? ` · 2 arquivos (PT-BR + ${meta.idioma_original})`
-        : traduzido
-          ? ` · ${formatMb(traduzido.tamanhoMb)}`
-          : ''}
+        ? ` · 2 PDFs (PT-BR + ${meta.idioma_original})`
+        : traduzido && traduzidoSize
+          ? ` · PDF ${traduzidoSize}`
+          : original && originalSize
+            ? ` · PDF ${originalSize}`
+            : ''}
     </span>
     <div class="book-card-links">
-      <a href={`/livros/${meta.slug}/`}>Ficha da obra &rarr;</a>
+      <a href={bookUrl}>Ficha da obra &rarr;</a>
       {firstChapterUrl && (
         <a class="book-card-read-link" href={firstChapterUrl}>Ler online &rarr;</a>
       )}
