@@ -9,7 +9,8 @@ Site estático em **Astro** (Git como CMS, sem banco de dados) para publicar obr
 1. Duplique a pasta `acervo/_modelo/` e renomeie a cópia para o slug da obra (ex.: `acervo/logica-port-royal/`).
    - Pastas iniciadas com `_` são ignoradas na publicação automática.
    - O nome da pasta deve ser idêntico ao campo `"slug"` dentro de `meta.json` (minúsculas, sem acento, separado por hifens).
-2. Edite `acervo/<slug>/meta.json` com os metadados da obra (autor, `ano_falecimento`, `ano_entrada_dp_br = ano_falecimento + 71` conforme Lei 9.610/98, `status_dp`, `fonte_original_url`, `mencao_origem`, `resumo` e bloco `pdf`).
+2. Edite `acervo/<slug>/meta.json` com os metadados da obra (autor, `ano_falecimento`, `ano_entrada_dp_br = ano_falecimento + 71` conforme Lei 9.610/98, `status_dp`, `fonte_original_url`, `mencao_origem`, `resumo`, `capa` opcional e bloco `pdf`/`downloads`).
+   - **Capa original:** salve a imagem da capa em `public/capas/<slug>.jpg` (ou `.png`/`.webp`) e defina `"capa": "/capas/<slug>.jpg"` no `meta.json`. Obras sem imagem definida usam automaticamente a capa tipográfica clássica como fallback.
 3. Adicione os capítulos revisados em Markdown dentro de `acervo/<slug>/capitulos/` (`01.md`, `02.md`, ...). Cada arquivo gera automaticamente uma URL semântica (`/livros/<slug>/capitulo-01/`).
 4. (Opcional) Preencha `acervo/<slug>/glossario.md` usando títulos `## Termo` para que os verbetes apareçam tanto na ficha do livro quanto em `/glossarios/`.
 5. Valide os metadados e gere o PDF:

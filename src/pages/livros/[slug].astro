@@ -68,6 +68,7 @@ const jsonLd = {
   },
   inLanguage: 'pt-BR',
   url: canonicalUrl,
+  ...(meta.capa ? { image: toAbsoluteUrl(meta.capa) } : {}),
   description: meta.resumo,
   isAccessibleForFree: true,
   ...(meta.status_dp === 'dominio_publico'

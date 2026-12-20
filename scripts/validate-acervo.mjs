@@ -271,6 +271,26 @@ function validateBookFolder(folderName, { isTemplate = false } = {}) {
     }
   }
 
+  // 3b. Capa original opcional (ex.: "/capas/<slug>.jpg" em public/capas/)
+  if (meta.capa !== undefined) {
+    if (!isNonEmptyString(meta.capa)) {
+      addError(folderName, 'Campo "capa" deve ser uma string não vazia quando informado.');
+    } else if (!isValidHttpUrl(meta.capa) && !meta.capa.startsWith('/')) {
+      addError(
+        folderName,
+        `Campo "capa" inválido ("${meta.capa}"). Use caminho relativo começando com "/" (ex.: "/capas/${meta.slug}.jpg") ou URL http(s)://.`
+      );
+    } else if (meta.capa.startsWith('/') && !isTemplate) {
+      const localCoverPath = path.join(ROOT_DIR, 'public', meta.capa.replace(/^\/+/, ''));
+      if (!fs.existsSync(localCoverPath)) {
+        addWarning(
+          folderName,
+          `Imagem de capa referenciada em "${meta.capa}" não encontrada em public/.`
+        );
+      }
+    }
+  }
+
   // 4. Datas e status de Domínio Público (Lei 9.610/98, art. 41)
   if (!isNonEmptyString(meta.status_dp) || !VALID_STATUS_DP.has(meta.status_dp)) {
     addError(

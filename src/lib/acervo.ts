@@ -27,9 +27,11 @@ export interface BookMeta {
   ano_entrada_dp_br: number;
   status_dp: StatusDP;
   idioma_original: string;
+  capa?: string;
   fonte_original_url: string;
   mencao_origem: string;
   resumo: string;
+  nota_restricao?: string;
   traducao_ia_revisada: boolean;
   versao_traducao?: string;
   pdf?: BookPdfMeta;
@@ -519,6 +521,71 @@ export function getAllBooks(): BookData[] {
 
 export function getBookBySlug(slug: string): BookData | undefined {
   return getAllBooks().find((book) => book.meta.slug === slug);
+}
+
+export interface RestrictedBookPreview {
+  slug: string;
+  titulo_pt: string;
+  titulo_original: string;
+  autor: string;
+  idioma_original: string;
+  mencao_origem: string;
+  status_dp: StatusDP;
+  capa?: string;
+  resumo?: string;
+  nota_restricao?: string;
+  ano_falecimento?: number;
+  ano_entrada_dp_br?: number;
+}
+
+/**
+ * Retorna exclusivamente metadados bibliográficos públicos de obras em quarentena
+ * ou com direitos autorais em vigor, para listagem informativa na página /restritos/.
+ * Nunca expõe caminhos de arquivos, downloads, capítulos ou texto integral.
+ */
+export function getRestrictedBooksPreview(): RestrictedBookPreview[] {
+  if (!fs.existsSync(ACERVO_DIR)) {
+    return [];
+  }
+
+  const folders = fs
+    .readdirSync(ACERVO_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => !name.startsWith('_'))
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+  const restricted: RestrictedBookPreview[] = [];
+
+  for (const folder of folders) {
+    const metaPath = path.join(ACERVO_DIR, folder, 'meta.json');
+    if (!fs.existsSync(metaPath)) continue;
+
+    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as Partial<BookMeta>;
+    const isRestricted =
+      meta.status_dp === 'protegido_nao_publicar' ||
+      meta.status_dp === 'restrito' ||
+      meta.publicacao_publica === false;
+
+    if (!isRestricted || !meta.slug || !meta.titulo_pt || !meta.autor) continue;
+
+    restricted.push({
+      slug: meta.slug,
+      titulo_pt: meta.titulo_pt,
+      titulo_original: meta.titulo_original || meta.titulo_pt,
+      autor: meta.autor,
+      idioma_original: meta.idioma_original || 'N/D',
+      mencao_origem: meta.mencao_origem || 'Bibliografia de referência',
+      status_dp: meta.status_dp || 'protegido_nao_publicar',
+      capa: meta.capa,
+      resumo: meta.resumo,
+      nota_restricao: meta.nota_restricao,
+      ano_falecimento: meta.ano_falecimento,
+      ano_entrada_dp_br: meta.ano_entrada_dp_br,
+    });
+  }
+
+  return restricted.sort((a, b) => a.titulo_pt.localeCompare(b.titulo_pt, 'pt-BR'));
 }
 
 export function getAllGlossaryEntries(): GlossaryEntry[] {

@@ -1,0 +1,122 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BookCover from '../../components/BookCover.astro';
+import { getRestrictedBooksPreview } from '../../lib/acervo';
+import { SITE_NAME, buildCanonicalUrl } from '../../lib/site';
+
+const restrictedBooks = getRestrictedBooksPreview();
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: `Obras Restritas (Em Espera de Domínio Público) — ${SITE_NAME}`,
+  description:
+    'Registro informativo de obras relevantes da bibliografia de referência cujos direitos autorais ainda estão em vigor no Brasil — sem leitura online nem download disponível.',
+  url: buildCanonicalUrl('/restritos/'),
+  numberOfItems: restrictedBooks.length,
+};
+---
+
+<BaseLayout
+  title="Obras Restritas"
+  description="Registro informativo de obras da bibliografia de referência ainda protegidas por direitos autorais no Brasil (sem download ou leitura online disponíveis)."
+  canonicalPath="/restritos/"
+  jsonLd={jsonLd}
+>
+  <div class="container">
+    <section class="hero">
+      <p class="hero-eyebrow">Transparência Jurídica · Lei nº 9.610/98</p>
+      <h1>Obras Restritas (Em Espera de Domínio Público)</h1>
+      <p>
+        Os títulos listados abaixo integram a bibliografia de referência acompanhada pelo projeto,
+        mas permanecem protegidos por direitos autorais vigentes no Brasil. Por respeito à Lei
+        nº 9.610/98, <strong>não há leitura online nem arquivos para download disponíveis</strong>;
+        estas fichas existem apenas como registro informativo de obras que poderão ser incorporadas
+        ao acervo aberto no futuro, quando ingressarem legalmente em domínio público.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-secondary" href="/">Voltar ao catálogo aberto</a>
+        <a class="btn btn-secondary" href="/dominio-publico/">
+          Ver Linha do Tempo DP (2027–2036) &rarr;
+        </a>
+      </div>
+    </section>
+
+    <div class="catalog-meta">
+      <p style="margin: 0;">
+        {restrictedBooks.length === 1
+          ? '1 obra registrada sob restrição autoral (download bloqueado)'
+          : `${restrictedBooks.length} obras registradas sob restrição autoral (download bloqueado)`}
+      </p>
+    </div>
+
+    {restrictedBooks.length > 0 ? (
+      <div class="book-grid">
+        {restrictedBooks.map((book) => (
+          <article class="book-card book-card--restricted">
+            <div class="book-card-top">
+              <BookCover meta={book} size="sm" />
+
+              <div>
+                <div class="book-card-badges">
+                  <span class="badge badge-warn">Direitos em vigor · Bloqueado</span>
+                  <span class="badge badge-muted">{book.idioma_original}</span>
+                  <span class="badge badge-accent">{book.mencao_origem}</span>
+                </div>
+
+                <h2>{book.titulo_pt}</h2>
+                <p class="book-original">{book.titulo_original}</p>
+                <p class="book-author">{book.autor}</p>
+              </div>
+            </div>
+
+            {book.resumo && <p class="book-summary">{book.resumo}</p>}
+
+            <div class="restricted-notice">
+              <p class="book-card-download-note" style="margin-bottom: 0.65rem;">
+                <strong>Acesso indisponível:</strong>{' '}
+                {book.nota_restricao ||
+                  'Obra protegida por direitos autorais. Nenhum arquivo PDF ou texto integral é disponibilizado neste site enquanto a obra não ingressar em domínio público.'}
+              </p>
+              <button
+                type="button"
+                class="btn btn-disabled btn-sm"
+                disabled
+                aria-disabled="true"
+                title="Download bloqueado: obra protegida por direitos autorais"
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="4" y="11" width="16" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+                Download indisponível (obra protegida)
+              </button>
+            </div>
+
+            <div class="book-card-footer">
+              <span style="color: var(--text-muted);">
+                Somente registro bibliográfico · Futuro domínio público
+              </span>
+              <a href="/sobre/#transparencia-juridica">Critérios jurídicos &rarr;</a>
+            </div>
+          </article>
+        ))}
+      </div>
+    ) : (
+      <div class="empty-state">
+        <h2>Nenhuma obra restrita registrada</h2>
+        <p>No momento não há obras em fila de espera fora do domínio público.</p>
+      </div>
+    )}
+  </div>
+</BaseLayout>

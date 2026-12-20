@@ -2,17 +2,18 @@
 import type { BookMeta } from '../lib/acervo';
 
 interface Props {
-  meta: Pick<
-    BookMeta,
-    'slug' | 'titulo_pt' | 'autor' | 'idioma_original' | 'ano_falecimento'
-  >;
+  meta: Pick<BookMeta, 'slug' | 'titulo_pt' | 'autor' | 'idioma_original'> & {
+    ano_falecimento?: number;
+    capa?: string;
+  };
   size?: 'sm' | 'lg';
   href?: string;
 }
 
 const { meta, size = 'sm', href } = Astro.props;
+const hasCoverImage = Boolean(meta.capa && meta.capa.trim().length > 0);
 
-function getBindingPalette(idioma: string, anoFalecimento: number) {
+function getBindingPalette(idioma: string, anoFalecimento?: number) {
   const norm = idioma
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -38,17 +39,19 @@ function getBindingPalette(idioma: string, anoFalecimento: number) {
     base = { from: '#422320', to: '#241210', pattern: 'lines' };
   }
 
-  if (anoFalecimento < 1500) {
-    base.pattern = 'rosette';
-  } else if (anoFalecimento < 1900) {
-    base.pattern = 'diamond';
+  if (typeof anoFalecimento === 'number' && Number.isFinite(anoFalecimento)) {
+    if (anoFalecimento < 1500) {
+      base.pattern = 'rosette';
+    } else if (anoFalecimento < 1900) {
+      base.pattern = 'diamond';
+    }
   }
 
   return base;
 }
 
-function getEraShortLabel(anoFalecimento: number): string {
-  if (!Number.isFinite(anoFalecimento)) return 'CLÁSSICO';
+function getEraShortLabel(anoFalecimento?: number): string {
+  if (typeof anoFalecimento !== 'number' || !Number.isFinite(anoFalecimento)) return 'REFERÊNCIA';
   if (anoFalecimento < 0) return 'ANTIGUIDADE';
   if (anoFalecimento < 1500) return 'MEDIEVO';
   const century = Math.ceil(anoFalecimento / 100);
@@ -66,8 +69,16 @@ function getEraShortLabel(anoFalecimento: number): string {
 
 const palette = getBindingPalette(meta.idioma_original, meta.ano_falecimento);
 const eraLabel = getEraShortLabel(meta.ano_falecimento);
-const coverStyle = `background: linear-gradient(155deg, ${palette.from} 0%, ${palette.to} 100%);`;
-const classes = `book-cover${size === 'lg' ? ' book-cover--lg' : ''}`;
+const coverStyle = hasCoverImage
+  ? undefined
+  : `background: linear-gradient(155deg, ${palette.from} 0%, ${palette.to} 100%);`;
+const classes = [
+  'book-cover',
+  size === 'lg' ? 'book-cover--lg' : '',
+  hasCoverImage ? 'book-cover--photo' : '',
+]
+  .filter(Boolean)
+  .join(' ');
 const Tag = href ? 'a' : 'div';
 ---
 
@@ -75,40 +86,55 @@ const Tag = href ? 'a' : 'div';
   class={classes}
   style={coverStyle}
   href={href}
-  aria-label={href ? `Abrir ficha de ${meta.titulo_pt}` : `Capa tipográfica de ${meta.titulo_pt}`}
+  aria-label={href ? `Abrir ficha de ${meta.titulo_pt}` : `Capa de ${meta.titulo_pt}`}
 >
-  <span class="book-cover-spine" aria-hidden="true"></span>
-  <span class="book-cover-frame" aria-hidden="true"></span>
+  {hasCoverImage ? (
+    <>
+      <img
+        class="book-cover-img"
+        src={meta.capa}
+        alt={`Capa original de ${meta.titulo_pt}`}
+        loading={size === 'lg' ? 'eager' : 'lazy'}
+        decoding="async"
+      />
+      <span class="book-cover-spine book-cover-spine--subtle" aria-hidden="true"></span>
+    </>
+  ) : (
+    <>
+      <span class="book-cover-spine" aria-hidden="true"></span>
+      <span class="book-cover-frame" aria-hidden="true"></span>
 
-  <svg class="book-cover-ornament" viewBox="0 0 200 300" preserveAspectRatio="none" aria-hidden="true">
-    {palette.pattern === 'rosette' && (
-      <g fill="none" stroke="#dec084" stroke-width="0.9">
-        <circle cx="105" cy="150" r="62" />
-        <circle cx="105" cy="150" r="44" stroke-dasharray="3 4" />
-        <path d="M105 78 L105 222 M33 150 L177 150" />
-      </g>
-    )}
-    {palette.pattern === 'diamond' && (
-      <g fill="none" stroke="#dec084" stroke-width="0.85">
-        <polygon points="105,64 166,150 105,236 44,150" />
-        <polygon points="105,86 150,150 105,214 60,150" stroke-dasharray="2 4" />
-      </g>
-    )}
-    {palette.pattern === 'lines' && (
-      <g fill="none" stroke="#dec084" stroke-width="0.8">
-        <line x1="28" y1="62" x2="182" y2="62" />
-        <line x1="28" y1="238" x2="182" y2="238" />
-        <rect x="42" y="76" width="126" height="148" stroke-dasharray="2 5" />
-      </g>
-    )}
-  </svg>
+      <svg class="book-cover-ornament" viewBox="0 0 200 300" preserveAspectRatio="none" aria-hidden="true">
+        {palette.pattern === 'rosette' && (
+          <g fill="none" stroke="#dec084" stroke-width="0.9">
+            <circle cx="105" cy="150" r="62" />
+            <circle cx="105" cy="150" r="44" stroke-dasharray="3 4" />
+            <path d="M105 78 L105 222 M33 150 L177 150" />
+          </g>
+        )}
+        {palette.pattern === 'diamond' && (
+          <g fill="none" stroke="#dec084" stroke-width="0.85">
+            <polygon points="105,64 166,150 105,236 44,150" />
+            <polygon points="105,86 150,150 105,214 60,150" stroke-dasharray="2 4" />
+          </g>
+        )}
+        {palette.pattern === 'lines' && (
+          <g fill="none" stroke="#dec084" stroke-width="0.8">
+            <line x1="28" y1="62" x2="182" y2="62" />
+            <line x1="28" y1="238" x2="182" y2="238" />
+            <rect x="42" y="76" width="126" height="148" stroke-dasharray="2 5" />
+          </g>
+        )}
+      </svg>
 
-  <span class="book-cover-top">{meta.idioma_original} · {eraLabel}</span>
+      <span class="book-cover-top">{meta.idioma_original} · {eraLabel}</span>
 
-  <div class="book-cover-center">
-    <div class="book-cover-title">{meta.titulo_pt}</div>
-    <div class="book-cover-rule" aria-hidden="true"></div>
-  </div>
+      <div class="book-cover-center">
+        <div class="book-cover-title">{meta.titulo_pt}</div>
+        <div class="book-cover-rule" aria-hidden="true"></div>
+      </div>
 
-  <span class="book-cover-author">{meta.autor}</span>
+      <span class="book-cover-author">{meta.autor}</span>
+    </>
+  )}
 </Tag>

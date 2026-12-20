@@ -1,6 +1,6 @@
 # Glossário de Estudo — O Ponto de Partida da Metafísica (Caderno I)
 
-## Afirmação objetiva absoluta (Affirmation objective absolue)
+## Afirmação objetiva absoluta (fr.: Affirmation objective absolue)
 
 Ponto de partida necessário de toda metafísica segundo Joseph Maréchal: o juízo pelo qual a inteligência refere um conteúdo de consciência à ordem absoluta do ser (sob a norma do primeiro princípio), superando tanto o ceticismo quanto o relativismo fenomenista.
 
@@ -20,7 +20,7 @@ Princípios metafísicos fundamentais introduzidos por Aristóteles — e aprofu
 
 Fórmula de São Tomás de Aquino (*Summa Theologiae*, I, q. 84, a. 7) segundo a qual, no estado da união substancial da alma e do corpo, o intelecto humano não apenas recebe dos sentidos a matéria de seus conceitos, mas precisa continuamente voltar-se para a imagem sensível (*phantasma*) para exercer o conhecimento intelectual.
 
-## Crítica metafísica do objeto (Critique métaphysique de l'objet)
+## Crítica metafísica do objeto (fr.: Critique métaphysique de l'objet)
 
 Expressão cunhada por Maréchal para designar a crítica do conhecimento própria da Antiguidade e da Idade Média: em vez de partir da dúvida sobre a existência do objeto exterior, organiza sistematicamente os modos do ser sob a norma do primeiro princípio, discernindo em cada conceito a parte do objeto e a parte do sujeito.
 

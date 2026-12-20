@@ -91,6 +91,13 @@ export const GET: APIRoute = () => {
     },
     {
       type: 'pagina',
+      title: 'Obras Restritas (Em Espera de Domínio Público)',
+      subtitle: 'Registro informativo de obras protegidas por direitos autorais (sem download)',
+      url: '/restritos/',
+      keywords: 'restritos quarentena direitos autorais protegidos bloqueado espera',
+    },
+    {
+      type: 'pagina',
       title: 'Glossários de Estudo',
       subtitle: 'Termos filosóficos e escolhas de tradução',
       url: '/glossarios/',
