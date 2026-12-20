@@ -29,7 +29,7 @@ const jsonLd = {
   jsonLd={jsonLd}
 >
   <div class="container">
-    <section class="hero">
+    <section class="hero hero--compact">
       <p class="hero-eyebrow">Calendário Editorial · Lei nº 9.610/98</p>
       <h1>Linha do Tempo do Domínio Público (2027–2036)</h1>
       <p>
@@ -39,46 +39,69 @@ const jsonLd = {
       </p>
     </section>
 
-    <section class="dp-banner" style="margin-top: 0;" aria-labelledby="titulo-contagem-2027">
-      <p class="hero-eyebrow" style="margin-bottom: 0.35rem;">Próximo marco legal · 1º de janeiro de 2027</p>
-      <h2 id="titulo-contagem-2027" style="font-family: var(--font-serif); font-size: 1.85rem; margin: 0 0 0.35rem;">
-        Contagem regressiva para o Lote de 2027 (autores falecidos em 1956)
-      </h2>
+    <section class="dp-banner dp-banner--top" aria-labelledby="titulo-contagem-2027">
+      <header class="dp-banner-head">
+        <div>
+          <p class="hero-eyebrow dp-banner-eyebrow">Próximo marco legal · 1º de janeiro de 2027</p>
+          <h2 class="dp-banner-title" id="titulo-contagem-2027">
+            Contagem regressiva para o Lote de 2027
+          </h2>
+          <p class="dp-banner-sub">Autores falecidos em 1956 · Regra dos 70 anos (art. 41)</p>
+        </div>
+
+        <span class="free-seal free-seal--lg">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          <span>Domínio Público · Brasil</span>
+        </span>
+      </header>
 
       <DpCountdown idPrefix="timeline-cd" />
 
       <div class="dp-featured-grid">
         {featured2027.map((work) => (
           <article class="dp-featured-card">
-            <div class="book-card-badges">
-              <span class="badge badge-accent">Destaque 2027</span>
-              <span class="badge badge-muted">{work.idioma}</span>
-              <span class="badge badge-warn">Falec. {work.anoFalecimento}</span>
-            </div>
+            <header class="dp-card-head">
+              <span class="dp-card-kicker">
+                <span class="status-dot status-dot--warn" aria-hidden="true"></span>
+                <span>Destaque 2027</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span>{work.idioma}</span>
+              </span>
+              <span class="dp-card-year-tag">m. {work.anoFalecimento}</span>
+            </header>
+
             <h3>{work.tituloPt}</h3>
-            <p class="book-original" style="margin-top: 0;">{work.tituloOriginal}</p>
-            <p class="book-author" style="margin-top: 0.35rem;">{work.autor}</p>
-            <p style="margin: 0.55rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
-              {work.nota}
-            </p>
-            <p style="margin: 0.65rem 0 0; font-size: 0.8rem; color: var(--accent); font-weight: 600;">
-              Referência: {work.mencao}
-            </p>
+            <p class="book-original dp-card-original">{work.tituloOriginal}</p>
+            <p class="book-author dp-card-author">{work.autor}</p>
+            <p class="dp-card-note">{work.nota}</p>
+            <p class="dp-card-ref">Referência: {work.mencao}</p>
           </article>
         ))}
       </div>
     </section>
 
-    <section style="margin-top: 2.25rem;" aria-label="Filtrar linha do tempo por ano">
-      <div class="control-row" role="group" aria-label="Selecionar ano de entrada em domínio público">
-        <button type="button" class="control-btn" data-year-filter="all" aria-pressed="true">
-          Todos (2027–2036)
-        </button>
-        {years.map((year) => (
-          <button type="button" class="control-btn" data-year-filter={String(year)} aria-pressed="false">
-            {year}
+    <section class="timeline-section" aria-label="Filtrar linha do tempo por ano">
+      <div class="timeline-filter-bar">
+        <div>
+          <p class="reader-controls-title">Filtrar por ano de ingresso</p>
+          <p class="timeline-filter-count" id="timeline-filter-count" aria-live="polite">
+            {DP_TIMELINE_WORKS.length} obras mapeadas (2027–2036)
+          </p>
+        </div>
+
+        <div class="control-row" role="group" aria-label="Selecionar ano de entrada em domínio público">
+          <button type="button" class="control-btn" data-year-filter="all" aria-pressed="true">
+            Todos (2027–2036)
           </button>
-        ))}
+          {years.map((year) => (
+            <button type="button" class="control-btn" data-year-filter={String(year)} aria-pressed="false">
+              {year}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div class="timeline-track">
@@ -90,29 +113,39 @@ const jsonLd = {
               class="timeline-year-block"
               id={`ano-${year}`}
               data-timeline-year={String(year)}
+              data-works-count={String(works.length)}
             >
               <span class="timeline-year-dot" aria-hidden="true"></span>
               <h2 class="timeline-year-heading">
                 <span>1º de janeiro de {year}</span>
-                <span style="font-family: var(--font-sans); font-size: 0.84rem; font-weight: 500; color: var(--text-muted);">
-                  Autores falecidos em {deathYear}
+                <span class="timeline-year-sub">
+                  Autores falecidos em {deathYear} · {works.length}{' '}
+                  {works.length === 1 ? 'obra' : 'obras'}
                 </span>
               </h2>
 
               <div class="timeline-works-grid">
                 {works.map((work) => (
                   <article class={`timeline-card${work.destaque ? ' timeline-card--featured' : ''}`}>
-                    <div class="book-card-badges">
-                      {work.destaque && <span class="badge badge-accent">Prioridade</span>}
-                      <span class="badge badge-muted">{work.idioma}</span>
-                      <span class="badge badge-muted">{work.mencao}</span>
-                    </div>
+                    <header class="dp-card-head">
+                      <span class="dp-card-kicker">
+                        {work.destaque && (
+                          <>
+                            <span class="status-dot status-dot--warn" aria-hidden="true"></span>
+                            <span class="dp-card-priority">Prioridade</span>
+                            <span class="meta-sep" aria-hidden="true">·</span>
+                          </>
+                        )}
+                        <span>{work.idioma}</span>
+                      </span>
+                      <span class="dp-card-year-tag">m. {work.anoFalecimento}</span>
+                    </header>
+
                     <h3>{work.tituloPt}</h3>
-                    <p class="book-original" style="margin-top: 0;">{work.tituloOriginal}</p>
-                    <p class="book-author" style="margin-top: 0.35rem;">{work.autor}</p>
-                    <p style="margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
-                      {work.nota}
-                    </p>
+                    <p class="book-original dp-card-original">{work.tituloOriginal}</p>
+                    <p class="book-author dp-card-author">{work.autor}</p>
+                    <p class="dp-card-note">{work.nota}</p>
+                    <p class="dp-card-ref">{work.mencao}</p>
                   </article>
                 ))}
               </div>
@@ -127,7 +160,13 @@ const jsonLd = {
     (function () {
       const buttons = Array.from(document.querySelectorAll('[data-year-filter]'));
       const blocks = Array.from(document.querySelectorAll('[data-timeline-year]'));
+      const countEl = document.getElementById('timeline-filter-count');
       if (buttons.length === 0 || blocks.length === 0) return;
+
+      const totalWorks = blocks.reduce(
+        (sum, b) => sum + Number(b.getAttribute('data-works-count') || 0),
+        0
+      );
 
       buttons.forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -135,10 +174,23 @@ const jsonLd = {
           buttons.forEach((b) =>
             b.setAttribute('aria-pressed', b === btn ? 'true' : 'false')
           );
+
+          let visibleWorks = 0;
           blocks.forEach((block) => {
             const year = block.getAttribute('data-timeline-year');
-            block.style.display = selected === 'all' || year === selected ? '' : 'none';
+            const show = selected === 'all' || year === selected;
+            block.hidden = !show;
+            if (show) {
+              visibleWorks += Number(block.getAttribute('data-works-count') || 0);
+            }
           });
+
+          if (countEl) {
+            countEl.textContent =
+              selected === 'all'
+                ? `${totalWorks} obras mapeadas (2027–2036)`
+                : `${visibleWorks} ${visibleWorks === 1 ? 'obra' : 'obras'} no lote de ${selected}`;
+          }
         });
       });
     })();
