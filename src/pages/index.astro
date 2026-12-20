@@ -159,31 +159,37 @@ const jsonLd = [
 
     <!-- Seção visual: Contagem regressiva e fila do Domínio Público (2027–2036) -->
     <section class="dp-banner" aria-labelledby="home-dp-heading">
-      <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap;">
+      <header class="dp-banner-head">
         <div>
-          <p class="hero-eyebrow" style="margin-bottom: 0.35rem;">Horizonte do Domínio Público · 2027–2036</p>
-          <h2 id="home-dp-heading" style="font-family: var(--font-serif); font-size: 1.8rem; margin: 0;">
+          <p class="hero-eyebrow dp-banner-eyebrow">Horizonte do Domínio Público · 2027–2036</p>
+          <h2 class="dp-banner-title" id="home-dp-heading">
             Contagem regressiva para 1º de janeiro de 2027
           </h2>
         </div>
-        <a class="btn btn-secondary" href="/dominio-publico/">Ver linha do tempo completa (2027–2036) &rarr;</a>
-      </div>
+        <a class="btn btn-secondary btn-sm" href="/dominio-publico/">
+          Linha do tempo completa (2027–2036) &rarr;
+        </a>
+      </header>
 
       <DpCountdown idPrefix="home-cd" />
 
       <div class="dp-featured-grid">
         {featured2027.map((work) => (
           <article class="dp-featured-card">
-            <div class="book-card-badges">
-              <span class="badge badge-accent">Entra em DP em 2027</span>
-              <span class="badge badge-muted">{work.idioma}</span>
-            </div>
+            <header class="dp-card-head">
+              <span class="dp-card-kicker">
+                <span class="status-dot status-dot--warn" aria-hidden="true"></span>
+                <span>Entra em DP em 2027</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span>{work.idioma}</span>
+              </span>
+              <span class="dp-card-year-tag">m. {work.anoFalecimento}</span>
+            </header>
             <h3>{work.tituloPt}</h3>
-            <p class="book-original" style="margin-top: 0;">{work.tituloOriginal}</p>
-            <p class="book-author" style="margin-top: 0.3rem;">{work.autor}</p>
-            <p style="margin: 0.45rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
-              {work.nota}
-            </p>
+            <p class="book-original dp-card-original">{work.tituloOriginal}</p>
+            <p class="book-author dp-card-author">{work.autor}</p>
+            <p class="dp-card-note">{work.nota}</p>
+            <p class="dp-card-ref">Referência: {work.mencao}</p>
           </article>
         ))}
       </div>
