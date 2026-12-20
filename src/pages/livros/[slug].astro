@@ -122,7 +122,7 @@ const jsonLd = {
       <div class="book-header-grid">
         <BookCover meta={meta} size="lg" />
 
-        <div>
+        <div class="book-header-meta">
           <div class="book-card-badges">
             <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.label}</span>
             <span class="badge badge-muted">Original: {meta.idioma_original}</span>
@@ -130,12 +130,10 @@ const jsonLd = {
           </div>
 
           <h1>{meta.titulo_pt}</h1>
-          <p class="book-original" style="font-size: 1.15rem;">{meta.titulo_original}</p>
-          <p class="book-author" style="margin-top: 0.55rem; font-size: 1.18rem;">
-            Por {meta.autor}
-          </p>
+          <p class="book-original book-original--lg">{meta.titulo_original}</p>
+          <p class="book-author book-author--lg">Por {meta.autor}</p>
 
-          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.35rem;">
+          <div class="book-header-actions">
             {firstChapterUrl ? (
               <a class="btn btn-primary" href={firstChapterUrl}>
                 Começar leitura online
@@ -160,11 +158,9 @@ const jsonLd = {
       </div>
     </header>
 
-    <section aria-labelledby="titulo-contexto">
-      <h2 id="titulo-contexto" style="font-family: var(--font-serif); font-size: 1.55rem; margin-top: 0;">
-        Contexto e resumo da obra
-      </h2>
-      <p style="font-size: 1.02rem;">{meta.resumo}</p>
+    <section class="book-section" aria-labelledby="titulo-contexto">
+      <h2 class="book-section-heading" id="titulo-contexto">Contexto e resumo da obra</h2>
+      <p class="book-lead-summary">{meta.resumo}</p>
 
       <dl class="meta-table">
         <div class="meta-item">
@@ -225,13 +221,16 @@ const jsonLd = {
     <PdfDownloadBox meta={meta} />
 
     {chapters.length > 0 && (
-      <section id="indice-capitulos" style="margin-top: 2.25rem;">
-        <h2 style="font-family: var(--font-serif); font-size: 1.55rem;">Índice de leitura</h2>
+      <section class="book-section book-section--spaced" id="indice-capitulos">
+        <h2 class="book-section-heading">Índice de leitura</h2>
         <ol class="chapter-list">
           {chapters.map((chapter) => (
             <li>
               <a href={`/livros/${meta.slug}/${chapter.capSlug}/`}>
-                <span>{chapter.title}</span>
+                <span class="chapter-list-item">
+                  <span class="chapter-list-num">{String(chapter.order).padStart(2, '0')}</span>
+                  <span>{chapter.title}</span>
+                </span>
                 <span class="chapter-reading-time">~{chapter.readingMinutes} min</span>
               </a>
             </li>
@@ -241,11 +240,8 @@ const jsonLd = {
     )}
 
     {glossaryHtml && (
-      <section
-        id="glossario"
-        style="margin-top: 2.75rem; padding-top: 2rem; border-top: 1px solid var(--border);"
-      >
-        <div class="prose" style="max-width: none;" set:html={glossaryHtml} />
+      <section class="book-glossary-section" id="glossario">
+        <div class="prose prose--glossary" set:html={glossaryHtml} />
       </section>
     )}
   </div>

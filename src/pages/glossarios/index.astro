@@ -5,6 +5,29 @@ import { SITE_NAME, buildCanonicalUrl } from '../../lib/site';
 
 const entries = getAllGlossaryEntries();
 
+const booksInGlossary = Array.from(
+  new Map(entries.map((e) => [e.bookSlug, e.bookTitle])).entries()
+).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+
+function getInitialLetter(term: string): string {
+  const clean = term
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+  const ch = clean.charAt(0);
+  return /[A-Z]/.test(ch) ? ch : '#';
+}
+
+const groupedByLetter = new Map<string, typeof entries>();
+for (const entry of entries) {
+  const letter = getInitialLetter(entry.termPt || entry.term);
+  const bucket = groupedByLetter.get(letter) ?? [];
+  bucket.push(entry);
+  groupedByLetter.set(letter, bucket);
+}
+const letters = Array.from(groupedByLetter.keys()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'DefinedTermSet',
@@ -21,7 +44,7 @@ const jsonLd = {
   jsonLd={jsonLd}
 >
   <div class="container-narrow">
-    <section class="hero" style="margin-bottom: 1.5rem;">
+    <section class="hero hero--compact">
       <p class="hero-eyebrow">Vocabulário Conceitual</p>
       <h1>Glossários de Estudo</h1>
       <p>
@@ -32,43 +55,105 @@ const jsonLd = {
 
     {entries.length > 0 ? (
       <>
-        <div class="filter-panel" style="margin-bottom: 1.5rem;">
-          <div class="field">
-            <label for="filtro-glossario">Filtrar termo ou obra</label>
-            <input
-              id="filtro-glossario"
-              type="search"
-              placeholder="Digite um termo filosófico, palavra original ou nome do livro..."
-              autocomplete="off"
-            />
+        <section class="filter-panel glossary-toolbar" aria-label="Filtrar verbetes do glossário">
+          <div class={`glossary-filter-grid${booksInGlossary.length > 1 ? ' glossary-filter-grid--with-book' : ''}`}>
+            <div class="field">
+              <label for="filtro-glossario">Buscar termo, expressão original ou definição</label>
+              <input
+                id="filtro-glossario"
+                type="search"
+                placeholder="Ex.: afirmação objetiva, enteléquia, intentio, Maréchal..."
+                autocomplete="off"
+              />
+            </div>
+
+            {booksInGlossary.length > 1 && (
+              <div class="field">
+                <label for="filtro-glossario-obra">Obra</label>
+                <select id="filtro-glossario-obra">
+                  <option value="">Todas as obras</option>
+                  {booksInGlossary.map(([slug, title]) => (
+                    <option value={slug}>{title}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
-        </div>
+
+          <div class="glossary-toolbar-meta">
+            <p id="glossary-count" class="glossary-count" aria-live="polite">
+              {entries.length === 1
+                ? '1 verbete indexado'
+                : `${entries.length} verbetes indexados`}
+            </p>
+            <button
+              type="button"
+              id="limpar-glossario"
+              class="control-btn control-btn--compact"
+              hidden
+            >
+              Limpar filtro
+            </button>
+          </div>
+        </section>
+
+        {letters.length > 1 && (
+          <nav class="glossary-alpha-nav" aria-label="Navegação alfabética do glossário">
+            {letters.map((letter) => (
+              <a class="glossary-alpha-link" href={`#letra-${letter}`} data-alpha-link={letter}>
+                {letter}
+              </a>
+            ))}
+          </nav>
+        )}
 
         <div id="glossary-list">
-          {entries.map((entry) => (
-            <article
-              class="glossary-card"
-              id={entry.id}
-              data-glossary-item
-              data-search={`${entry.term} ${entry.definitionText} ${entry.bookTitle} ${entry.bookAuthor}`.toLowerCase()}
-            >
-              <h2>{entry.term}</h2>
-              <div set:html={entry.html} />
-              <p class="glossary-source">
-                Obra:{' '}
-                <a href={`/livros/${entry.bookSlug}/#glossario`}>
-                  {entry.bookTitle}
-                </a>{' '}
-                — {entry.bookAuthor}
-              </p>
-            </article>
+          {letters.map((letter) => (
+            <section class="glossary-letter-group" id={`letra-${letter}`} data-glossary-group={letter}>
+              <h2 class="glossary-letter-heading">{letter}</h2>
+
+              {groupedByLetter.get(letter)!.map((entry) => (
+                <article
+                  class="glossary-card"
+                  id={entry.id}
+                  data-glossary-item
+                  data-book={entry.bookSlug}
+                  data-letter={letter}
+                  data-search={`${entry.term} ${entry.termOriginal || ''} ${entry.definitionText} ${entry.bookTitle} ${entry.bookAuthor}`.toLowerCase()}
+                >
+                  <header class="glossary-card-head">
+                    <h3>{entry.termPt}</h3>
+                    {entry.termOriginal && (
+                      <div class="glossary-card-orig-row">
+                        <span class="glossary-card-orig">{entry.termOriginal}</span>
+                        <span class="glossary-card-lang">{entry.idiomaOriginal}</span>
+                      </div>
+                    )}
+                  </header>
+
+                  <div class="glossary-card-body" set:html={entry.html} />
+
+                  <footer class="glossary-source">
+                    <span>Obra:</span>{' '}
+                    <a href={`/livros/${entry.bookSlug}/#glossario`}>{entry.bookTitle}</a>
+                    <span class="meta-sep" aria-hidden="true">·</span>
+                    <span>{entry.bookAuthor}</span>
+                  </footer>
+                </article>
+              ))}
+            </section>
           ))}
+        </div>
+
+        <div id="glossary-no-results" class="empty-state" hidden>
+          <h2>Nenhum verbete encontrado</h2>
+          <p>Tente outro termo ou limpe o filtro para visualizar o glossário completo.</p>
         </div>
       </>
     ) : (
       <div class="empty-state">
         <h2>Nenhum termo publicado ainda</h2>
-        <p style="max-width: 58ch; margin: 0.5rem auto 0;">
+        <p class="glossary-empty-note">
           Assim que obras com arquivo <code>glossario.md</code> forem adicionadas em
           <code>acervo/&lt;slug&gt;/</code>, todos os verbetes aparecerão automaticamente
           indexados nesta página.
@@ -80,7 +165,14 @@ const jsonLd = {
   <script is:inline>
     (function () {
       const input = document.getElementById('filtro-glossario');
+      const bookSelect = document.getElementById('filtro-glossario-obra');
+      const clearBtn = document.getElementById('limpar-glossario');
+      const countEl = document.getElementById('glossary-count');
+      const emptyEl = document.getElementById('glossary-no-results');
       const items = Array.from(document.querySelectorAll('[data-glossary-item]'));
+      const groups = Array.from(document.querySelectorAll('[data-glossary-group]'));
+      const alphaLinks = Array.from(document.querySelectorAll('[data-alpha-link]'));
+
       if (!input || items.length === 0) return;
 
       function normalize(str) {
@@ -90,13 +182,55 @@ const jsonLd = {
           .toLowerCase();
       }
 
-      input.addEventListener('input', () => {
+      function applyFilter() {
         const q = normalize(input.value).trim();
+        const book = bookSelect ? bookSelect.value : '';
+        let visible = 0;
+
         for (const item of items) {
           const hay = normalize(item.dataset.search || '');
-          const match = !q || hay.includes(q);
-          item.style.display = match ? '' : 'none';
+          const matchText = !q || hay.includes(q);
+          const matchBook = !book || item.dataset.book === book;
+          const show = matchText && matchBook;
+          item.hidden = !show;
+          if (show) visible += 1;
         }
+
+        const visibleLetters = new Set();
+        for (const group of groups) {
+          const hasVisible = Boolean(group.querySelector('[data-glossary-item]:not([hidden])'));
+          group.hidden = !hasVisible;
+          if (hasVisible) visibleLetters.add(group.dataset.glossaryGroup);
+        }
+
+        for (const link of alphaLinks) {
+          const letter = link.getAttribute('data-alpha-link');
+          const active = visibleLetters.has(letter);
+          link.classList.toggle('is-muted', !active);
+          link.setAttribute('aria-disabled', active ? 'false' : 'true');
+        }
+
+        const hasFilter = Boolean(q || book);
+        if (clearBtn) clearBtn.hidden = !hasFilter;
+        if (emptyEl) emptyEl.hidden = visible > 0;
+        if (countEl) {
+          countEl.textContent = hasFilter
+            ? visible === 1
+              ? 'Exibindo 1 verbete'
+              : `Exibindo ${visible} de ${items.length} verbetes`
+            : items.length === 1
+              ? '1 verbete indexado'
+              : `${items.length} verbetes indexados`;
+        }
+      }
+
+      input.addEventListener('input', applyFilter);
+      bookSelect?.addEventListener('change', applyFilter);
+      clearBtn?.addEventListener('click', () => {
+        input.value = '';
+        if (bookSelect) bookSelect.value = '';
+        applyFilter();
+        input.focus();
       });
     })();
   </script>

@@ -44,7 +44,7 @@ const {
     </div>
   )}
 
-  <div class="reader-controls-group" style={glossaryMatchesCount > 0 ? undefined : 'border-bottom: 0; margin-bottom: 0; padding-bottom: 0;'}>
+  <div class={`reader-controls-group${glossaryMatchesCount > 0 ? '' : ' reader-controls-group--last'}`}>
     <p class="reader-controls-title">Índice — {bookTitle}</p>
     <nav aria-label="Capítulos da obra">
       <ul class="toc-list">
@@ -71,10 +71,10 @@ const {
   </div>
 
   {glossaryMatchesCount > 0 && (
-    <p style="margin: 0; font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
-      <strong style="color: var(--accent);">Glossário inline ativo:</strong> passe o mouse ou toque
-      nos termos sublinhados em pontilhado ({glossaryMatchesCount} no texto) para ver a definição e
-      o termo original.
+    <p class="reader-glossary-hint">
+      <strong>Glossário inline ativo:</strong> passe o cursor, toque ou navegue com{' '}
+      <kbd>Tab</kbd> nos termos sublinhados ({glossaryMatchesCount} no texto) para consultar a
+      definição e o termo original.
     </p>
   )}
 </aside>
@@ -85,9 +85,16 @@ const {
     class="reader-floating-panel"
     id="reader-settings-panel"
     role="region"
-    aria-label="Configurações de leitura"
+    aria-label="Preferências de leitura"
     hidden
   >
+    <div class="reader-panel-head">
+      <span class="reader-panel-title">Preferências de leitura</span>
+      <button type="button" class="reader-reset-link" id="reader-reset-all">
+        Restaurar
+      </button>
+    </div>
+
     <div class="reader-controls-group">
       <p class="reader-controls-title">Papel e tema</p>
       <div class="control-row" role="group" aria-label="Escolher tema de leitura">
@@ -100,8 +107,8 @@ const {
     <div class="reader-controls-group">
       <p class="reader-controls-title">Tamanho da fonte</p>
       <div class="control-row" role="group" aria-label="Ajustar tamanho da fonte">
-        <button type="button" class="control-btn" id="font-decrease" aria-label="Diminuir fonte">A-</button>
-        <button type="button" class="control-btn" id="font-reset" aria-label="Tamanho padrão">100%</button>
+        <button type="button" class="control-btn" id="font-decrease" aria-label="Diminuir fonte">A−</button>
+        <button type="button" class="control-btn" id="font-reset" aria-label="Restaurar tamanho padrão">100%</button>
         <button type="button" class="control-btn" id="font-increase" aria-label="Aumentar fonte">A+</button>
       </div>
     </div>
@@ -109,18 +116,18 @@ const {
     <div class="reader-controls-group">
       <p class="reader-controls-title">Espaçamento entre linhas</p>
       <div class="control-row" role="group" aria-label="Ajustar espaçamento entre linhas">
-        <button type="button" class="control-btn" data-set-leading="1.55">Compacto</button>
+        <button type="button" class="control-btn" data-set-leading="1.6">Compacto</button>
         <button type="button" class="control-btn" data-set-leading="1.82">Clássico</button>
-        <button type="button" class="control-btn" data-set-leading="2.1">Amplo</button>
+        <button type="button" class="control-btn" data-set-leading="2.05">Amplo</button>
       </div>
     </div>
 
-    <div class="reader-controls-group">
+    <div class="reader-controls-group reader-controls-group--last">
       <p class="reader-controls-title">Largura da coluna</p>
       <div class="control-row" role="group" aria-label="Ajustar largura da coluna">
         <button type="button" class="control-btn" data-set-width="56ch">Estreita</button>
-        <button type="button" class="control-btn" data-set-width="68ch">Padrão</button>
-        <button type="button" class="control-btn" data-set-width="80ch">Larga</button>
+        <button type="button" class="control-btn" data-set-width="64ch">Clássica</button>
+        <button type="button" class="control-btn" data-set-width="74ch">Ampla</button>
       </div>
     </div>
   </div>
@@ -132,7 +139,7 @@ const {
     aria-expanded="false"
     aria-controls="reader-settings-panel"
   >
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
     </svg>
     <span>Leitura</span>
@@ -150,13 +157,15 @@ const {
 >
   <div class="glossary-popover-head">
     <span class="glossary-popover-term" id="gp-term"></span>
-    <span class="badge badge-muted" id="gp-lang"></span>
+    <span class="glossary-popover-lang" id="gp-lang"></span>
   </div>
-  <div class="glossary-popover-orig" id="gp-orig"></div>
-  <p class="glossary-popover-def" id="gp-def"></p>
+  <div class="glossary-popover-body">
+    <div class="glossary-popover-orig" id="gp-orig"></div>
+    <p class="glossary-popover-def" id="gp-def"></p>
+  </div>
   <div class="glossary-popover-foot">
     <a href="#" id="gp-link">Ver glossário completo &rarr;</a>
-    <button type="button" class="control-btn" id="gp-close" style="padding: 0.18rem 0.45rem; font-size: 0.72rem;">
+    <button type="button" class="control-btn control-btn--compact" id="gp-close">
       Fechar
     </button>
   </div>
@@ -165,283 +174,318 @@ const {
 <script is:inline>
   (function () {
     function initReaderControls() {
-    // 1. Barra de progresso de leitura
-    const progressFill = document.getElementById('reading-progress-fill');
-    const article = document.getElementById('capitulo-artigo');
+      // 1. Barra de progresso de leitura
+      const progressFill = document.getElementById('reading-progress-fill');
+      const article = document.getElementById('capitulo-artigo');
 
-    function updateProgress() {
-      if (!progressFill || !article) return;
-      const rect = article.getBoundingClientRect();
-      const totalScrollable = Math.max(1, article.offsetHeight - window.innerHeight * 0.65);
-      const scrolled = Math.min(totalScrollable, Math.max(0, -rect.top + 80));
-      const pct = Math.min(100, Math.max(0, (scrolled / totalScrollable) * 100));
-      progressFill.style.width = `${pct.toFixed(1)}%`;
-    }
+      function updateProgress() {
+        if (!progressFill || !article) return;
+        const rect = article.getBoundingClientRect();
+        const totalScrollable = Math.max(1, article.offsetHeight - window.innerHeight * 0.65);
+        const scrolled = Math.min(totalScrollable, Math.max(0, -rect.top + 80));
+        const pct = Math.min(100, Math.max(0, (scrolled / totalScrollable) * 100));
+        progressFill.style.width = `${pct.toFixed(1)}%`;
+      }
 
-    window.addEventListener('scroll', updateProgress, { passive: true });
-    window.addEventListener('resize', updateProgress, { passive: true });
-    updateProgress();
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      window.addEventListener('resize', updateProgress, { passive: true });
+      updateProgress();
 
-    // 2. Scrollspy no índice lateral (TOC)
-    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
-    if (tocLinks.length > 0 && article) {
-      const headingEls = tocLinks
-        .map((link) => document.getElementById(link.getAttribute('data-toc-link') || ''))
-        .filter(Boolean);
+      // 2. Scrollspy no índice lateral (TOC)
+      const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+      if (tocLinks.length > 0 && article) {
+        const headingEls = tocLinks
+          .map((link) => document.getElementById(link.getAttribute('data-toc-link') || ''))
+          .filter(Boolean);
 
-      function setActiveToc(activeId) {
-        tocLinks.forEach((link) => {
-          const isMatch = link.getAttribute('data-toc-link') === activeId;
-          link.classList.toggle('is-active', isMatch);
-          if (isMatch) link.setAttribute('aria-current', 'location');
-          else link.removeAttribute('aria-current');
+        function setActiveToc(activeId) {
+          tocLinks.forEach((link) => {
+            const isMatch = link.getAttribute('data-toc-link') === activeId;
+            link.classList.toggle('is-active', isMatch);
+            if (isMatch) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+          });
+        }
+
+        function updateActiveHeadingOnScroll() {
+          const threshold = 136;
+          let currentId = headingEls[0]?.id || '';
+          for (const el of headingEls) {
+            if (el.getBoundingClientRect().top <= threshold) {
+              currentId = el.id;
+            } else {
+              break;
+            }
+          }
+          if (currentId) setActiveToc(currentId);
+        }
+
+        if ('IntersectionObserver' in window) {
+          const observer = new IntersectionObserver(
+            () => updateActiveHeadingOnScroll(),
+            { rootMargin: '-100px 0px -65% 0px', threshold: [0, 1] }
+          );
+          headingEls.forEach((el) => observer.observe(el));
+        }
+
+        window.addEventListener('scroll', updateActiveHeadingOnScroll, { passive: true });
+        updateActiveHeadingOnScroll();
+      }
+
+      // 3. Menu flutuante de configurações (fonte, espaçamento, largura, tema)
+      const settingsToggle = document.getElementById('reader-settings-toggle');
+      const settingsPanel = document.getElementById('reader-settings-panel');
+      const resetAllBtn = document.getElementById('reader-reset-all');
+
+      function setPanelOpen(open, restoreFocus = false) {
+        if (!settingsPanel || !settingsToggle) return;
+        settingsPanel.hidden = !open;
+        settingsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+          const firstControl = settingsPanel.querySelector('button');
+          firstControl?.focus();
+        } else if (restoreFocus) {
+          settingsToggle.focus();
+        }
+      }
+
+      settingsToggle?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setPanelOpen(Boolean(settingsPanel?.hidden));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!settingsPanel || settingsPanel.hidden) return;
+        if (!settingsPanel.contains(e.target) && !settingsToggle?.contains(e.target)) {
+          setPanelOpen(false);
+        }
+      });
+
+      const themeButtons = document.querySelectorAll('[data-set-theme]');
+      const leadingButtons = document.querySelectorAll('[data-set-leading]');
+      const widthButtons = document.querySelectorAll('[data-set-width]');
+      const decreaseBtn = document.getElementById('font-decrease');
+      const resetBtn = document.getElementById('font-reset');
+      const increaseBtn = document.getElementById('font-increase');
+
+      function syncThemeButtons() {
+        const active = document.documentElement.getAttribute('data-theme') || 'light';
+        themeButtons.forEach((btn) => {
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-set-theme') === active ? 'true' : 'false');
         });
       }
 
-      function updateActiveHeadingOnScroll() {
-        const threshold = 130;
-        let currentId = headingEls[0]?.id || '';
-        for (const el of headingEls) {
-          if (el.getBoundingClientRect().top <= threshold) {
-            currentId = el.id;
-          } else {
-            break;
-          }
-        }
-        if (currentId) setActiveToc(currentId);
-      }
-
-      if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver(
-          () => updateActiveHeadingOnScroll(),
-          { rootMargin: '-96px 0px -65% 0px', threshold: [0, 1] }
-        );
-        headingEls.forEach((el) => observer.observe(el));
-      }
-
-      window.addEventListener('scroll', updateActiveHeadingOnScroll, { passive: true });
-      updateActiveHeadingOnScroll();
-    }
-
-    // 3. Menu flutuante de configurações (fonte, espaçamento, largura, tema)
-    const settingsToggle = document.getElementById('reader-settings-toggle');
-    const settingsPanel = document.getElementById('reader-settings-panel');
-
-    function setPanelOpen(open) {
-      if (!settingsPanel || !settingsToggle) return;
-      settingsPanel.hidden = !open;
-      settingsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-
-    settingsToggle?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setPanelOpen(Boolean(settingsPanel?.hidden));
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!settingsPanel || settingsPanel.hidden) return;
-      if (!settingsPanel.contains(e.target) && e.target !== settingsToggle) {
-        setPanelOpen(false);
-      }
-    });
-
-    const themeButtons = document.querySelectorAll('[data-set-theme]');
-    const leadingButtons = document.querySelectorAll('[data-set-leading]');
-    const widthButtons = document.querySelectorAll('[data-set-width]');
-    const decreaseBtn = document.getElementById('font-decrease');
-    const resetBtn = document.getElementById('font-reset');
-    const increaseBtn = document.getElementById('font-increase');
-
-    function syncThemeButtons() {
-      const active = document.documentElement.getAttribute('data-theme') || 'light';
       themeButtons.forEach((btn) => {
-        btn.setAttribute('aria-pressed', btn.getAttribute('data-set-theme') === active ? 'true' : 'false');
+        btn.addEventListener('click', () => {
+          const theme = btn.getAttribute('data-set-theme');
+          if (!theme) return;
+          document.documentElement.setAttribute('data-theme', theme);
+          try {
+            localStorage.setItem('acervo-theme', theme);
+          } catch (_) {}
+          syncThemeButtons();
+          window.dispatchEvent(new CustomEvent('acervo:theme-changed', { detail: theme }));
+        });
       });
-    }
+      window.addEventListener('acervo:theme-changed', syncThemeButtons);
+      syncThemeButtons();
 
-    themeButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const theme = btn.getAttribute('data-set-theme');
-        if (!theme) return;
-        document.documentElement.setAttribute('data-theme', theme);
+      function getCurrentScale() {
+        const raw = getComputedStyle(document.documentElement)
+          .getPropertyValue('--reader-font-scale')
+          .trim();
+        const parsed = parseFloat(raw);
+        return Number.isFinite(parsed) ? parsed : 1;
+      }
+
+      function applyScale(scale) {
+        const clamped = Math.min(1.4, Math.max(0.85, Number(scale.toFixed(2))));
+        document.documentElement.style.setProperty('--reader-font-scale', String(clamped));
+        if (resetBtn) {
+          resetBtn.textContent = `${Math.round(clamped * 100)}%`;
+          resetBtn.setAttribute('aria-pressed', clamped === 1 ? 'true' : 'false');
+        }
         try {
-          localStorage.setItem('acervo-theme', theme);
+          localStorage.setItem('acervo-font-scale', String(clamped));
         } catch (_) {}
-        syncThemeButtons();
-        window.dispatchEvent(new CustomEvent('acervo:theme-changed', { detail: theme }));
+      }
+
+      applyScale(getCurrentScale());
+      decreaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() - 0.1));
+      resetBtn?.addEventListener('click', () => applyScale(1));
+      increaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() + 0.1));
+
+      function applyLeading(val) {
+        const normalized = val === '1.55' ? '1.6' : val === '2.1' ? '2.05' : val;
+        document.documentElement.style.setProperty('--reader-line-height', normalized);
+        leadingButtons.forEach((btn) => {
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-set-leading') === normalized ? 'true' : 'false');
+        });
+        try {
+          localStorage.setItem('acervo-line-height', normalized);
+        } catch (_) {}
+      }
+
+      const currentLeading =
+        getComputedStyle(document.documentElement).getPropertyValue('--reader-line-height').trim() ||
+        '1.82';
+      applyLeading(currentLeading);
+      leadingButtons.forEach((btn) =>
+        btn.addEventListener('click', () => applyLeading(btn.getAttribute('data-set-leading') || '1.82'))
+      );
+
+      function applyWidth(val) {
+        const normalized = val === '68ch' ? '64ch' : val === '80ch' ? '74ch' : val;
+        document.documentElement.style.setProperty('--reader-max-width', normalized);
+        widthButtons.forEach((btn) => {
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-set-width') === normalized ? 'true' : 'false');
+        });
+        try {
+          localStorage.setItem('acervo-max-width', normalized);
+        } catch (_) {}
+      }
+
+      const currentWidth =
+        getComputedStyle(document.documentElement).getPropertyValue('--reader-max-width').trim() ||
+        '64ch';
+      applyWidth(currentWidth);
+      widthButtons.forEach((btn) =>
+        btn.addEventListener('click', () => applyWidth(btn.getAttribute('data-set-width') || '64ch'))
+      );
+
+      resetAllBtn?.addEventListener('click', () => {
+        applyScale(1);
+        applyLeading('1.82');
+        applyWidth('64ch');
       });
-    });
-    window.addEventListener('acervo:theme-changed', syncThemeButtons);
-    syncThemeButtons();
 
-    function getCurrentScale() {
-      const raw = getComputedStyle(document.documentElement)
-        .getPropertyValue('--reader-font-scale')
-        .trim();
-      const parsed = parseFloat(raw);
-      return Number.isFinite(parsed) ? parsed : 1;
-    }
+      // 4. Glossário interativo inline (hover, teclado e toque)
+      const popover = document.getElementById('glossary-popover');
+      const gpTerm = document.getElementById('gp-term');
+      const gpLang = document.getElementById('gp-lang');
+      const gpOrig = document.getElementById('gp-orig');
+      const gpDef = document.getElementById('gp-def');
+      const gpLink = document.getElementById('gp-link');
+      const gpClose = document.getElementById('gp-close');
+      const triggers = Array.from(document.querySelectorAll('.glossary-term'));
 
-    function applyScale(scale) {
-      const clamped = Math.min(1.45, Math.max(0.85, Number(scale.toFixed(2))));
-      document.documentElement.style.setProperty('--reader-font-scale', String(clamped));
-      if (resetBtn) resetBtn.textContent = `${Math.round(clamped * 100)}%`;
-      try {
-        localStorage.setItem('acervo-font-scale', String(clamped));
-      } catch (_) {}
-    }
-
-    applyScale(getCurrentScale());
-    decreaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() - 0.1));
-    resetBtn?.addEventListener('click', () => applyScale(1));
-    increaseBtn?.addEventListener('click', () => applyScale(getCurrentScale() + 0.1));
-
-    function applyLeading(val) {
-      document.documentElement.style.setProperty('--reader-line-height', val);
-      leadingButtons.forEach((btn) => {
-        btn.setAttribute('aria-pressed', btn.getAttribute('data-set-leading') === val ? 'true' : 'false');
-      });
-      try {
-        localStorage.setItem('acervo-line-height', val);
-      } catch (_) {}
-    }
-
-    const currentLeading =
-      getComputedStyle(document.documentElement).getPropertyValue('--reader-line-height').trim() ||
-      '1.82';
-    applyLeading(currentLeading);
-    leadingButtons.forEach((btn) =>
-      btn.addEventListener('click', () => applyLeading(btn.getAttribute('data-set-leading') || '1.82'))
-    );
-
-    function applyWidth(val) {
-      document.documentElement.style.setProperty('--reader-max-width', val);
-      widthButtons.forEach((btn) => {
-        btn.setAttribute('aria-pressed', btn.getAttribute('data-set-width') === val ? 'true' : 'false');
-      });
-      try {
-        localStorage.setItem('acervo-max-width', val);
-      } catch (_) {}
-    }
-
-    const currentWidth =
-      getComputedStyle(document.documentElement).getPropertyValue('--reader-max-width').trim() ||
-      '68ch';
-    applyWidth(currentWidth);
-    widthButtons.forEach((btn) =>
-      btn.addEventListener('click', () => applyWidth(btn.getAttribute('data-set-width') || '68ch'))
-    );
-
-    // 4. Glossário interativo inline (hover, teclado e toque)
-    const popover = document.getElementById('glossary-popover');
-    const gpTerm = document.getElementById('gp-term');
-    const gpLang = document.getElementById('gp-lang');
-    const gpOrig = document.getElementById('gp-orig');
-    const gpDef = document.getElementById('gp-def');
-    const gpLink = document.getElementById('gp-link');
-    const gpClose = document.getElementById('gp-close');
-    const triggers = Array.from(document.querySelectorAll('.glossary-term'));
-
-    if (popover && triggers.length > 0) {
       let activeTrigger = null;
       let hideTimer = null;
 
-      function positionPopover(trigger) {
-        const rect = trigger.getBoundingClientRect();
-        popover.hidden = false;
-        const popRect = popover.getBoundingClientRect();
-        const margin = 12;
-
-        let top = rect.bottom + 10;
-        if (top + popRect.height > window.innerHeight - margin) {
-          top = Math.max(margin, rect.top - popRect.height - 10);
-        }
-
-        let left = rect.left + rect.width / 2 - popRect.width / 2;
-        left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, left));
-
-        popover.style.top = `${Math.round(top)}px`;
-        popover.style.left = `${Math.round(left)}px`;
-      }
-
-      function showGlossary(trigger) {
-        clearTimeout(hideTimer);
-        if (activeTrigger && activeTrigger !== trigger) {
-          activeTrigger.setAttribute('aria-expanded', 'false');
-        }
-        activeTrigger = trigger;
-        trigger.setAttribute('aria-expanded', 'true');
-
-        if (gpTerm) gpTerm.textContent = trigger.getAttribute('data-glossary-term') || '';
-        const lang = trigger.getAttribute('data-glossary-lang') || '';
-        const orig = trigger.getAttribute('data-glossary-original') || '';
-
-        if (gpLang) {
-          gpLang.textContent = lang;
-          gpLang.style.display = lang ? '' : 'none';
-        }
-        if (gpOrig) {
-          gpOrig.textContent = orig ? `Original: ${orig}` : '';
-          gpOrig.style.display = orig ? '' : 'none';
-        }
-        if (gpDef) gpDef.textContent = trigger.getAttribute('data-glossary-def') || '';
-        if (gpLink) gpLink.setAttribute('href', trigger.getAttribute('data-glossary-href') || '#glossario');
-
-        positionPopover(trigger);
-      }
-
-      function hideGlossary(immediate = false) {
+      function hideGlossary(immediate = false, restoreFocus = false) {
+        if (!popover) return;
         clearTimeout(hideTimer);
         const doHide = () => {
+          const prev = activeTrigger;
           popover.hidden = true;
-          if (activeTrigger) {
-            activeTrigger.setAttribute('aria-expanded', 'false');
+          if (prev) {
+            prev.setAttribute('aria-expanded', 'false');
             activeTrigger = null;
+            if (restoreFocus) prev.focus();
           }
         };
         if (immediate) doHide();
-        else hideTimer = setTimeout(doHide, 180);
+        else hideTimer = setTimeout(doHide, 200);
       }
 
-      triggers.forEach((trigger) => {
-        trigger.addEventListener('mouseenter', () => showGlossary(trigger));
-        trigger.addEventListener('focus', () => showGlossary(trigger));
-        trigger.addEventListener('mouseleave', () => hideGlossary(false));
-        trigger.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (activeTrigger === trigger && !popover.hidden) {
+      if (popover && triggers.length > 0) {
+        function positionPopover(trigger) {
+          const rect = trigger.getBoundingClientRect();
+          popover.hidden = false;
+          const popRect = popover.getBoundingClientRect();
+          const margin = 14;
+
+          let top = rect.bottom + 10;
+          if (top + popRect.height > window.innerHeight - margin) {
+            top = Math.max(margin, rect.top - popRect.height - 10);
+          }
+
+          let left = rect.left + rect.width / 2 - popRect.width / 2;
+          left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, left));
+
+          popover.style.top = `${Math.round(top)}px`;
+          popover.style.left = `${Math.round(left)}px`;
+        }
+
+        function showGlossary(trigger) {
+          clearTimeout(hideTimer);
+          if (activeTrigger && activeTrigger !== trigger) {
+            activeTrigger.setAttribute('aria-expanded', 'false');
+          }
+          activeTrigger = trigger;
+          trigger.setAttribute('aria-expanded', 'true');
+
+          if (gpTerm) gpTerm.textContent = trigger.getAttribute('data-glossary-term') || '';
+          const lang = trigger.getAttribute('data-glossary-lang') || '';
+          const orig = trigger.getAttribute('data-glossary-original') || '';
+
+          if (gpLang) {
+            gpLang.textContent = lang;
+            gpLang.style.display = lang ? '' : 'none';
+          }
+          if (gpOrig) {
+            gpOrig.textContent = orig ? `Original: ${orig}` : '';
+            gpOrig.style.display = orig ? '' : 'none';
+          }
+          if (gpDef) gpDef.textContent = trigger.getAttribute('data-glossary-def') || '';
+          if (gpLink) gpLink.setAttribute('href', trigger.getAttribute('data-glossary-href') || '#glossario');
+
+          positionPopover(trigger);
+        }
+
+        triggers.forEach((trigger) => {
+          trigger.addEventListener('mouseenter', () => showGlossary(trigger));
+          trigger.addEventListener('focus', () => showGlossary(trigger));
+          trigger.addEventListener('mouseleave', () => hideGlossary(false));
+          trigger.addEventListener('blur', (e) => {
+            if (e.relatedTarget && popover.contains(e.relatedTarget)) return;
+            hideGlossary(false);
+          });
+          trigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (activeTrigger === trigger && !popover.hidden) {
+              hideGlossary(true);
+            } else {
+              showGlossary(trigger);
+            }
+          });
+        });
+
+        popover.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+        popover.addEventListener('focusin', () => clearTimeout(hideTimer));
+        popover.addEventListener('mouseleave', () => hideGlossary(false));
+        popover.addEventListener('focusout', (e) => {
+          if (e.relatedTarget && (popover.contains(e.relatedTarget) || e.relatedTarget === activeTrigger)) {
+            return;
+          }
+          hideGlossary(false);
+        });
+        gpClose?.addEventListener('click', () => hideGlossary(true, true));
+
+        document.addEventListener('click', (e) => {
+          if (popover.hidden) return;
+          if (!popover.contains(e.target) && !e.target.closest?.('.glossary-term')) {
             hideGlossary(true);
-          } else {
-            showGlossary(trigger);
           }
         });
-      });
 
-      popover.addEventListener('mouseenter', () => clearTimeout(hideTimer));
-      popover.addEventListener('mouseleave', () => hideGlossary(false));
-      gpClose?.addEventListener('click', () => hideGlossary(true));
-
-      document.addEventListener('click', (e) => {
-        if (popover.hidden) return;
-        if (!popover.contains(e.target) && !e.target.closest?.('.glossary-term')) {
-          hideGlossary(true);
-        }
-      });
-
-      window.addEventListener('scroll', () => {
-        if (!popover.hidden && activeTrigger) positionPopover(activeTrigger);
-      }, { passive: true });
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        setPanelOpen(false);
-        if (popover && !popover.hidden) {
-          popover.hidden = true;
-        }
+        window.addEventListener('scroll', () => {
+          if (!popover.hidden && activeTrigger) positionPopover(activeTrigger);
+        }, { passive: true });
       }
-    });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (popover && !popover.hidden) {
+            hideGlossary(true, true);
+          }
+          if (settingsPanel && !settingsPanel.hidden) {
+            const wasInside = settingsPanel.contains(document.activeElement);
+            setPanelOpen(false, wasInside);
+          }
+        }
+      });
     }
 
     if (document.readyState === 'loading') {

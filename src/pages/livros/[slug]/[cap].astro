@@ -92,43 +92,48 @@ const jsonLd = {
         glossaryMatchesCount={chapter.glossaryMatchesCount}
       />
 
-      <div>
-        <div
-          style="margin-bottom: 1.65rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.75rem;"
-        >
-          <span style="font-size: 0.9rem; color: var(--text-muted);">
-            <strong style="font-family: var(--font-serif); font-size: 1.05rem; color: var(--text);">
-              {meta.titulo_pt}
-            </strong>{' '}
-            · {meta.autor}
-          </span>
-          <span style="font-size: 0.84rem; color: var(--text-muted);">
+      <div class="reader-main">
+        <header class="chapter-running-head">
+          <div class="chapter-running-work">
+            <a class="chapter-running-title" href={`/livros/${meta.slug}/`}>{meta.titulo_pt}</a>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span class="chapter-running-author">{meta.autor}</span>
+          </div>
+          <p class="chapter-running-meta">
             Capítulo {chapter.order} de {chapters.length} · ~{chapter.readingMinutes} min de leitura
-          </span>
-        </div>
+          </p>
+        </header>
 
         <!-- Conteúdo HTML estático e indexável renderizado no build (com glossário inline) -->
-        <article class="prose" id="capitulo-artigo" set:html={chapter.html} />
+        <article class="prose prose--chapter" id="capitulo-artigo" set:html={chapter.html} />
 
         <nav class="chapter-nav" aria-label="Navegação entre capítulos">
           {prevChapter ? (
-            <a href={`/livros/${meta.slug}/${prevChapter.capSlug}/`}>
-              &larr; Anterior: {prevChapter.title}
+            <a class="chapter-nav-link" href={`/livros/${meta.slug}/${prevChapter.capSlug}/`}>
+              <span class="chapter-nav-dir">&larr; Capítulo anterior</span>
+              <span class="chapter-nav-title">{prevChapter.title}</span>
             </a>
           ) : (
-            <a href={`/livros/${meta.slug}/`}>&larr; Voltar à ficha da obra</a>
+            <a class="chapter-nav-link" href={`/livros/${meta.slug}/`}>
+              <span class="chapter-nav-dir">&larr; Retornar</span>
+              <span class="chapter-nav-title">Ficha da obra</span>
+            </a>
           )}
 
           {nextChapter ? (
-            <a href={`/livros/${meta.slug}/${nextChapter.capSlug}/`}>
-              Próximo: {nextChapter.title} &rarr;
+            <a class="chapter-nav-link chapter-nav-link--next" href={`/livros/${meta.slug}/${nextChapter.capSlug}/`}>
+              <span class="chapter-nav-dir">Próximo capítulo &rarr;</span>
+              <span class="chapter-nav-title">{nextChapter.title}</span>
             </a>
           ) : (
-            <a href={`/livros/${meta.slug}/`}>Fim da obra · Ficha e PDF &rarr;</a>
+            <a class="chapter-nav-link chapter-nav-link--next" href={`/livros/${meta.slug}/`}>
+              <span class="chapter-nav-dir">Fim da obra &rarr;</span>
+              <span class="chapter-nav-title">Ficha e download em PDF</span>
+            </a>
           )}
         </nav>
 
-        <div style="margin-top: 2.25rem;">
+        <div class="chapter-pdf-section">
           <PdfDownloadBox meta={meta} />
         </div>
       </div>
