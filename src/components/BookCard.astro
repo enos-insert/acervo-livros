@@ -46,33 +46,36 @@ const searchBlob = [
   data-origem={meta.mencao_origem.toLowerCase()}
   data-search={searchBlob}
 >
+  <header class="book-card-head">
+    <div class="book-card-classification">
+      <span class={`status-dot status-dot--${statusInfo.tone}`} aria-hidden="true"></span>
+      <span>{statusInfo.shortLabel}</span>
+      <span class="meta-sep" aria-hidden="true">·</span>
+      <span>{meta.idioma_original}</span>
+    </div>
+
+    <span class="free-seal" title="Edição aberta sem custo — nunca pague por este arquivo">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 4h7a4 4 0 0 1 3 1.4A4 4 0 0 1 15 4h7v15h-7a3 3 0 0 0-3 1.5A3 3 0 0 0 9 19H2Z" />
+      </svg>
+      <span>Acesso gratuito</span>
+    </span>
+  </header>
+
   <div class="book-card-top">
     <BookCover meta={meta} size="sm" href={`/livros/${meta.slug}/`} />
 
-    <div>
-      <div class="book-card-badges">
-        <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.shortLabel}</span>
-        <span class="badge badge-muted">{meta.idioma_original}</span>
-        {traduzido && (
-          <span class="badge badge-ok">
-            PDF PT-BR{traduzido.versao ? ` · ${traduzido.versao}` : ''}
-          </span>
-        )}
-        {original && (
-          <span class="badge badge-muted">Original {meta.idioma_original}</span>
-        )}
-        <span class="badge badge-accent">{meta.mencao_origem}</span>
-      </div>
-
+    <div class="book-card-heading">
+      <p class="book-provenance">{meta.mencao_origem}</p>
       <h2>
         <a href={`/livros/${meta.slug}/`}>{meta.titulo_pt}</a>
       </h2>
       <p class="book-original">{meta.titulo_original}</p>
-      <p class="book-author">
-        {meta.autor}{' '}
-        <span style="font-family: var(--font-sans); font-size: 0.78rem; color: var(--text-muted); font-weight: 400;">
-          (m. {formatYear(meta.ano_falecimento)} · DP BR {formatYear(meta.ano_entrada_dp_br)})
-        </span>
+      <p class="book-author">{meta.autor}</p>
+      <p class="book-dates">
+        <span>m. {formatYear(meta.ano_falecimento)}</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <span>DP Brasil {formatYear(meta.ano_entrada_dp_br)}</span>
       </p>
     </div>
   </div>
@@ -81,27 +84,57 @@ const searchBlob = [
 
   {(traduzido || original) && (
     <div class="book-card-downloads">
+      <div class="book-downloads-kicker">
+        <span>Edições em PDF</span>
+        <span>
+          {traduzido && original
+            ? `Tradução PT-BR + Original (${meta.idioma_original})`
+            : traduzido
+              ? 'Tradução PT-BR'
+              : `Original (${meta.idioma_original})`}
+        </span>
+      </div>
+
       <div class="book-card-download-btns">
         {traduzido && (
           <a
-            class="btn btn-primary btn-sm"
+            class="pdf-link-card pdf-link-card--translated"
             href={traduzido.url}
             download={!traduzido.isExternal ? getFileNameFromUrl(traduzido.url, `${meta.slug}-pt.pdf`) : undefined}
             target={traduzido.isExternal ? '_blank' : undefined}
             rel={traduzido.isExternal ? 'noopener noreferrer' : undefined}
           >
-            Baixar Tradução PT-BR ({formatMb(traduzido.tamanhoMb)})
+            <span class="pdf-link-card-main">
+              <span class="pdf-link-card-label">
+                Tradução PT-BR
+                {traduzido.versao && <span class="pdf-edition-ver">{traduzido.versao}</span>}
+              </span>
+              <span class="pdf-link-card-meta">Edição de estudo · {formatMb(traduzido.tamanhoMb)}</span>
+            </span>
+            <svg class="pdf-link-card-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+            </svg>
           </a>
         )}
+
         {original && (
           <a
-            class="btn btn-secondary btn-sm"
+            class="pdf-link-card pdf-link-card--original"
             href={original.url}
             download={!original.isExternal ? getFileNameFromUrl(original.url, `${meta.slug}-original.pdf`) : undefined}
             target={original.isExternal ? '_blank' : undefined}
             rel={original.isExternal ? 'noopener noreferrer' : undefined}
           >
-            Baixar Original {meta.idioma_original} ({formatMb(original.tamanhoMb)})
+            <span class="pdf-link-card-main">
+              <span class="pdf-link-card-label">
+                Original · {meta.idioma_original}
+                <span class="pdf-edition-ver">Fac-símile</span>
+              </span>
+              <span class="pdf-link-card-meta">Fonte histórica · {formatMb(original.tamanhoMb)}</span>
+            </span>
+            <svg class="pdf-link-card-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+            </svg>
           </a>
         )}
       </div>
@@ -123,22 +156,22 @@ const searchBlob = [
     </div>
   )}
 
-  <div class="book-card-footer">
-    <span style="color: var(--text-muted);">
+  <footer class="book-card-footer">
+    <span class="book-card-colophon">
       {chapters.length > 0
         ? `${chapters.length} ${chapters.length === 1 ? 'capítulo' : 'capítulos'}`
         : 'Edição integral em PDF'}
       {traduzido && original
-        ? ` · 2 PDFs (PT-BR + ${meta.idioma_original})`
+        ? ` · 2 arquivos (PT-BR + ${meta.idioma_original})`
         : traduzido
-          ? ` · PDF ${formatMb(traduzido.tamanhoMb)}`
+          ? ` · ${formatMb(traduzido.tamanhoMb)}`
           : ''}
     </span>
-    <div style="display: flex; gap: 0.85rem; align-items: center;">
+    <div class="book-card-links">
       <a href={`/livros/${meta.slug}/`}>Ficha da obra &rarr;</a>
       {firstChapterUrl && (
-        <a href={firstChapterUrl} style="font-weight: 600;">Ler online &rarr;</a>
+        <a class="book-card-read-link" href={firstChapterUrl}>Ler online &rarr;</a>
       )}
     </div>
-  </div>
+  </footer>
 </article>

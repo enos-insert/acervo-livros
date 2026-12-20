@@ -1,8 +1,11 @@
 ---
+import fs from 'node:fs';
+import path from 'node:path';
 import type { BookMeta } from '../lib/acervo';
 
 interface Props {
   meta: Pick<BookMeta, 'slug' | 'titulo_pt' | 'autor' | 'idioma_original'> & {
+    titulo_original?: string;
     ano_falecimento?: number;
     capa?: string;
   };
@@ -11,7 +14,32 @@ interface Props {
 }
 
 const { meta, size = 'sm', href } = Astro.props;
-const hasCoverImage = Boolean(meta.capa && meta.capa.trim().length > 0);
+
+const PUBLIC_DIR = path.join(process.cwd(), 'public');
+const COVER_EXTENSIONS = ['.webp', '.jpg', '.jpeg', '.png'];
+
+function resolveCoverImage(slug: string, explicitCapa?: string): string | null {
+  const trimmed = explicitCapa?.trim();
+  if (trimmed) {
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (trimmed.startsWith('/')) {
+      const diskPath = path.join(PUBLIC_DIR, trimmed.replace(/^\/+/, ''));
+      if (fs.existsSync(diskPath) && fs.statSync(diskPath).isFile()) {
+        return trimmed;
+      }
+      return null;
+    }
+  }
+
+  for (const ext of COVER_EXTENSIONS) {
+    const diskPath = path.join(PUBLIC_DIR, 'capas', `${slug}${ext}`);
+    if (fs.existsSync(diskPath) && fs.statSync(diskPath).isFile()) {
+      return `/capas/${slug}${ext}`;
+    }
+  }
+
+  return null;
+}
 
 function getBindingPalette(idioma: string, anoFalecimento?: number) {
   const norm = idioma
@@ -19,24 +47,29 @@ function getBindingPalette(idioma: string, anoFalecimento?: number) {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-  let base = { from: '#2d2533', to: '#18141d', pattern: 'lines' as 'rosette' | 'diamond' | 'lines' };
+  let base = {
+    from: '#2b2430',
+    to: '#17131b',
+    foil: '#d9bc82',
+    pattern: 'lines' as 'rosette' | 'diamond' | 'lines',
+  };
 
   if (norm.includes('frances')) {
-    base = { from: '#52222b', to: '#2d1117', pattern: 'diamond' };
+    base = { from: '#4f2029', to: '#280f15', foil: '#dfc287', pattern: 'diamond' };
   } else if (norm.includes('alemao')) {
-    base = { from: '#1f3042', to: '#111b26', pattern: 'lines' };
+    base = { from: '#1d2d3d', to: '#0f1923', foil: '#d5ba82', pattern: 'lines' };
   } else if (norm.includes('ingles')) {
-    base = { from: '#1f382e', to: '#12221b', pattern: 'diamond' };
+    base = { from: '#1e352b', to: '#101f19', foil: '#d8be88', pattern: 'diamond' };
   } else if (norm.includes('latim') || norm.includes('grego')) {
-    base = { from: '#363d24', to: '#1d2213', pattern: 'rosette' };
+    base = { from: '#343a23', to: '#1b1f12', foil: '#dec38a', pattern: 'rosette' };
   } else if (
     norm.includes('italiano') ||
     norm.includes('espanhol') ||
     norm.includes('portugues')
   ) {
-    base = { from: '#52301e', to: '#2e1a10', pattern: 'diamond' };
+    base = { from: '#4d2c1c', to: '#29160d', foil: '#e0c48b', pattern: 'diamond' };
   } else if (norm.includes('russo')) {
-    base = { from: '#422320', to: '#241210', pattern: 'lines' };
+    base = { from: '#3e211e', to: '#21100e', foil: '#dab97e', pattern: 'lines' };
   }
 
   if (typeof anoFalecimento === 'number' && Number.isFinite(anoFalecimento)) {
@@ -51,7 +84,7 @@ function getBindingPalette(idioma: string, anoFalecimento?: number) {
 }
 
 function getEraShortLabel(anoFalecimento?: number): string {
-  if (typeof anoFalecimento !== 'number' || !Number.isFinite(anoFalecimento)) return 'REFERÊNCIA';
+  if (typeof anoFalecimento !== 'number' || !Number.isFinite(anoFalecimento)) return 'EDIÇÃO';
   if (anoFalecimento < 0) return 'ANTIGUIDADE';
   if (anoFalecimento < 1500) return 'MEDIEVO';
   const century = Math.ceil(anoFalecimento / 100);
@@ -67,15 +100,17 @@ function getEraShortLabel(anoFalecimento?: number): string {
   return `SÉC. ${romans[century] || century}`;
 }
 
+const coverSrc = resolveCoverImage(meta.slug, meta.capa);
+const hasCoverImage = Boolean(coverSrc);
 const palette = getBindingPalette(meta.idioma_original, meta.ano_falecimento);
 const eraLabel = getEraShortLabel(meta.ano_falecimento);
 const coverStyle = hasCoverImage
   ? undefined
-  : `background: linear-gradient(155deg, ${palette.from} 0%, ${palette.to} 100%);`;
+  : `--cover-from: ${palette.from}; --cover-to: ${palette.to}; --cover-foil: ${palette.foil};`;
 const classes = [
   'book-cover',
   size === 'lg' ? 'book-cover--lg' : '',
-  hasCoverImage ? 'book-cover--photo' : '',
+  hasCoverImage ? 'book-cover--photo' : 'book-cover--typographic',
 ]
   .filter(Boolean)
   .join(' ');
@@ -92,7 +127,7 @@ const Tag = href ? 'a' : 'div';
     <>
       <img
         class="book-cover-img"
-        src={meta.capa}
+        src={coverSrc!}
         alt={`Capa original de ${meta.titulo_pt}`}
         loading={size === 'lg' ? 'eager' : 'lazy'}
         decoding="async"
@@ -101,28 +136,29 @@ const Tag = href ? 'a' : 'div';
     </>
   ) : (
     <>
+      <span class="book-cover-cloth" aria-hidden="true"></span>
       <span class="book-cover-spine" aria-hidden="true"></span>
       <span class="book-cover-frame" aria-hidden="true"></span>
 
       <svg class="book-cover-ornament" viewBox="0 0 200 300" preserveAspectRatio="none" aria-hidden="true">
         {palette.pattern === 'rosette' && (
-          <g fill="none" stroke="#dec084" stroke-width="0.9">
-            <circle cx="105" cy="150" r="62" />
-            <circle cx="105" cy="150" r="44" stroke-dasharray="3 4" />
-            <path d="M105 78 L105 222 M33 150 L177 150" />
+          <g fill="none" stroke="currentColor" stroke-width="0.75">
+            <circle cx="105" cy="150" r="60" />
+            <circle cx="105" cy="150" r="42" stroke-dasharray="2 4" />
+            <path d="M105 80 L105 220 M35 150 L175 150" />
           </g>
         )}
         {palette.pattern === 'diamond' && (
-          <g fill="none" stroke="#dec084" stroke-width="0.85">
-            <polygon points="105,64 166,150 105,236 44,150" />
-            <polygon points="105,86 150,150 105,214 60,150" stroke-dasharray="2 4" />
+          <g fill="none" stroke="currentColor" stroke-width="0.75">
+            <polygon points="105,66 164,150 105,234 46,150" />
+            <polygon points="105,88 148,150 105,212 62,150" stroke-dasharray="2 4" />
           </g>
         )}
         {palette.pattern === 'lines' && (
-          <g fill="none" stroke="#dec084" stroke-width="0.8">
-            <line x1="28" y1="62" x2="182" y2="62" />
-            <line x1="28" y1="238" x2="182" y2="238" />
-            <rect x="42" y="76" width="126" height="148" stroke-dasharray="2 5" />
+          <g fill="none" stroke="currentColor" stroke-width="0.75">
+            <line x1="28" y1="64" x2="182" y2="64" />
+            <line x1="28" y1="236" x2="182" y2="236" />
+            <rect x="44" y="78" width="122" height="144" stroke-dasharray="2 5" />
           </g>
         )}
       </svg>
@@ -131,10 +167,21 @@ const Tag = href ? 'a' : 'div';
 
       <div class="book-cover-center">
         <div class="book-cover-title">{meta.titulo_pt}</div>
-        <div class="book-cover-rule" aria-hidden="true"></div>
+        <div class="book-cover-rule" aria-hidden="true">
+          <svg viewBox="0 0 60 8" width="44" height="6" fill="none">
+            <line x1="0" y1="4" x2="23" y2="4" stroke="currentColor" stroke-width="0.8" />
+            <polygon points="30,1 33,4 30,7 27,4" fill="currentColor" />
+            <line x1="37" y1="4" x2="60" y2="4" stroke="currentColor" stroke-width="0.8" />
+          </svg>
+        </div>
+        {size === 'lg' && meta.titulo_original && meta.titulo_original !== meta.titulo_pt && (
+          <div class="book-cover-subtitle">{meta.titulo_original}</div>
+        )}
       </div>
 
-      <span class="book-cover-author">{meta.autor}</span>
+      <div class="book-cover-foot">
+        <span class="book-cover-author">{meta.autor}</span>
+      </div>
     </>
   )}
 </Tag>

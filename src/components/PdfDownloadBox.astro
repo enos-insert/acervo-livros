@@ -30,18 +30,27 @@ const versaoLabel =
 ---
 
 <section class="pdf-box" id="download-pdf" aria-labelledby="titulo-download-pdf">
-  <div class="pdf-box-header">
+  <header class="pdf-box-header">
     <div>
-      <h2 id="titulo-download-pdf">Download gratuito em PDF</h2>
-      <p style="margin: 0; font-size: 0.92rem; color: var(--text-muted);">
-        Edição gratuita de estudo em domínio público{original ? ' com texto traduzido (PT-BR) e fac-símile original para consulta paralela' : ''}.
+      <p class="pdf-box-eyebrow">
+        <span class={`status-dot status-dot--${statusInfo.tone}`} aria-hidden="true"></span>
+        <span>Edição Digital · {statusInfo.label}</span>
+      </p>
+      <h2 id="titulo-download-pdf">Edições em PDF para leitura e estudo</h2>
+      <p class="pdf-box-subtitle">
+        Material aberto em domínio público{original ? ' com tradução de estudo (PT-BR) e fac-símile original para cotejo paralelo' : ''}.
       </p>
     </div>
-    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-      <span class={`badge badge-${statusInfo.tone}`}>{statusInfo.label}</span>
-      {traduzido?.versao && <span class="badge badge-accent">Tradução {traduzido.versao}</span>}
+
+    <div class="pdf-box-seals">
+      <span class="free-seal free-seal--lg" title="Distribuição gratuita em domínio público">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 4h7a4 4 0 0 1 3 1.4A4 4 0 0 1 15 4h7v15h-7a3 3 0 0 0-3 1.5A3 3 0 0 0 9 19H2Z" />
+        </svg>
+        <span>Distribuição gratuita</span>
+      </span>
     </div>
-  </div>
+  </header>
 
   <p class="pdf-box-notice">
     <strong>Estes arquivos são 100% gratuitos.</strong> Se alguém cobrou por este PDF, você foi
@@ -50,50 +59,92 @@ const versaoLabel =
     substitui consulta a edições críticas impressas.
   </p>
 
-  <div class="pdf-box-actions">
+  <div class={`pdf-editions-grid${traduzido && original ? ' pdf-editions-grid--dual' : ''}`}>
     {traduzido && (
-      <a
-        class="btn btn-primary"
-        href={traduzido.url}
-        download={!traduzido.isExternal ? getFileNameFromUrl(traduzido.url, `${meta.slug}-pt.pdf`) : undefined}
-        target={traduzido.isExternal ? '_blank' : undefined}
-        rel={traduzido.isExternal ? 'noopener noreferrer' : undefined}
-      >
-        Baixar Tradução PT-BR ({formatMb(traduzido.tamanhoMb)})
-      </a>
+      <div class="pdf-edition-card pdf-edition-card--translated">
+        <div class="pdf-edition-head">
+          <span class="pdf-edition-tag pdf-edition-tag--translated">Tradução · PT-BR</span>
+          {traduzido.versao && <span class="pdf-edition-ver">{traduzido.versao}</span>}
+        </div>
+
+        <h3>Edição traduzida em português</h3>
+
+        <dl class="pdf-edition-meta">
+          <div>
+            <dt>Tamanho</dt>
+            <dd>{formatMb(traduzido.tamanhoMb)}</dd>
+          </div>
+          <div>
+            <dt>Revisão</dt>
+            <dd>{meta.traducao_ia_revisada ? 'IA assistida e revisada' : 'Em revisão'}</dd>
+          </div>
+          <div>
+            <dt>Hospedagem</dt>
+            <dd>{traduzido.isExternal ? 'Externa (R2 / CDN)' : 'Local'}</dd>
+          </div>
+        </dl>
+
+        <div class="pdf-edition-action">
+          <a
+            class="btn btn-primary"
+            href={traduzido.url}
+            download={!traduzido.isExternal ? getFileNameFromUrl(traduzido.url, `${meta.slug}-pt.pdf`) : undefined}
+            target={traduzido.isExternal ? '_blank' : undefined}
+            rel={traduzido.isExternal ? 'noopener noreferrer' : undefined}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+            </svg>
+            <span>Baixar Tradução PT-BR ({formatMb(traduzido.tamanhoMb)})</span>
+          </a>
+        </div>
+      </div>
     )}
 
     {original && (
-      <a
-        class="btn btn-secondary"
-        href={original.url}
-        download={!original.isExternal ? getFileNameFromUrl(original.url, `${meta.slug}-original.pdf`) : undefined}
-        target={original.isExternal ? '_blank' : undefined}
-        rel={original.isExternal ? 'noopener noreferrer' : undefined}
-      >
-        Baixar Original {meta.idioma_original} ({formatMb(original.tamanhoMb)})
-      </a>
-    )}
-  </div>
+      <div class="pdf-edition-card pdf-edition-card--original">
+        <div class="pdf-edition-head">
+          <span class="pdf-edition-tag pdf-edition-tag--original">Original · {meta.idioma_original}</span>
+          <span class="pdf-edition-ver">Fac-símile</span>
+        </div>
 
-  <div class="pdf-box-footnotes">
-    {traduzido && (
-      <p class="pdf-meta-info">
-        <strong>Tradução PT-BR{traduzido.versao ? ` (${traduzido.versao})` : ''}:</strong>{' '}
-        {traduzido.isExternal ? 'Hospedagem externa (R2/CDN)' : 'Hospedagem local'} ·{' '}
-        {formatMb(traduzido.tamanhoMb)}
-      </p>
-    )}
+        <h3>Texto original ({meta.idioma_original})</h3>
 
-    {original && (
-      <p class="pdf-meta-info">
-        <strong>Original ({meta.idioma_original}):</strong>{' '}
-        {original.fonte || 'Edição original em domínio público'} ·{' '}
-        {original.isExternal ? 'Hospedagem externa' : 'Hospedagem local'} ·{' '}
-        {formatMb(original.tamanhoMb)}.{' '}
-        <em>Nota sobre a digitalização:</em> fac-símile histórico de biblioteca — pode conter marcas
-        de papel, desgaste tipográfico ou ruídos de escaneamento no miolo.
-      </p>
+        <dl class="pdf-edition-meta">
+          <div>
+            <dt>Tamanho</dt>
+            <dd>{formatMb(original.tamanhoMb)}</dd>
+          </div>
+          <div>
+            <dt>Hospedagem</dt>
+            <dd>{original.isExternal ? 'Externa' : 'Local'}</dd>
+          </div>
+          <div class="pdf-edition-meta-full">
+            <dt>Referência</dt>
+            <dd>{original.fonte || 'Edição original em domínio público'}</dd>
+          </div>
+        </dl>
+
+        <p class="pdf-edition-scan-note">
+          <em>Nota sobre a digitalização:</em> fac-símile histórico de biblioteca — pode conter
+          marcas de papel, desgaste tipográfico ou ruídos de escaneamento no miolo.
+        </p>
+
+        <div class="pdf-edition-action">
+          <a
+            class="btn btn-secondary"
+            href={original.url}
+            download={!original.isExternal ? getFileNameFromUrl(original.url, `${meta.slug}-original.pdf`) : undefined}
+            target={original.isExternal ? '_blank' : undefined}
+            rel={original.isExternal ? 'noopener noreferrer' : undefined}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+            </svg>
+            <span>Baixar Original {meta.idioma_original} ({formatMb(original.tamanhoMb)})</span>
+          </a>
+        </div>
+      </div>
     )}
   </div>
 </section>
